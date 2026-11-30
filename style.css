@@ -1050,3 +1050,12 @@ body.noscroll{overflow:hidden}
 }
 @media(max-width:420px){.bar{grid-template-columns:minmax(70px,100px) 1fr 30px;gap:8px}}
 .bdg.in{background:var(--ac2);color:var(--ac)}
+
+/* ---- perbaikan: logo ganda & nama aplikasi ---- */
+@media(min-width:901px){.topbar .mlogo{display:none!important}.appn{display:none!important}}
+.sbname{padding:12px 10px 4px}
+.sbname b{display:block;font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.sbname small{display:block;margin-top:1px;color:var(--mu);font-size:11.5px}
+body.sbcol .sbname{display:none}
+.appn{display:block;color:var(--ac);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+@media(max-width:900px){.pgs{display:none}.pgh{font-size:16.5px}}
