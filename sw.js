@@ -2,10 +2,10 @@
    - File aplikasi: jaringan dulu (agar update langsung terbaca), cadangan dari cache saat offline.
    - Library/font dari CDN: cache lalu perbarui diam-diam.
    - Panggilan ke Google Apps Script (data) TIDAK pernah di-cache. */
-const VER = 'kb-v18';
+const VER = 'kb-v19';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.json',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/eei-logo.png', 'icons/eei-logo-white.png'];
-const EXT = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/eei-logo.png', 'icons/eei-logo-white.png', 'jsQR.min.js'];
+const EXT = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
   // satu file gagal (mis. belum terupload) tidak boleh membatalkan instalasi service worker
@@ -43,7 +43,7 @@ self.addEventListener('fetch', e => {
           const net = fetch(req).then(res => {
             if (res.ok || res.type === 'opaque') c.put(req, res.clone());
             return res;
-          }).catch(() => hit);
+          }).catch(() => hit || Response.error());
           return hit || net;
         })
       )

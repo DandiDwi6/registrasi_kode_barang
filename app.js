@@ -597,13 +597,25 @@ function shortKode(up){
 }
 let scanStream=null,scanTimer=0,scanBusy=false,scanDet=null,scanTrack=null,torchOn=false,scanBadAt=0,scanMode='detail',scanLastKode='',scanLastAt=0;
 const scCv=document.createElement('canvas'),scCx=scCv.getContext('2d',{willReadFrequently:true});
-function loadJsQR(){
-  return window.jsQR?Promise.resolve():new Promise((ok,no)=>{
-    const el=document.createElement('script');
-    el.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
-    el.onload=ok;el.onerror=()=>no(new Error('Pemindai gagal dimuat (periksa koneksi internet). Ketik kode manual di bawah.'));
-    document.head.appendChild(el);
-  });
+const JSQR_SRC=['jsQR.min.js', // salinan lokal (opsional, paling andal: taruh di folder yang sama dengan index.html)
+  'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js',
+  'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+  'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'];
+let jsqrP=null;
+function loadJsQR(){ // coba beberapa sumber berurutan sampai salah satunya berhasil
+  if(window.jsQR)return Promise.resolve();
+  if(jsqrP)return jsqrP;
+  jsqrP=(async()=>{
+    for(const src of JSQR_SRC){
+      try{
+        await new Promise((ok,no)=>{const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>{el.remove();no()};document.head.appendChild(el)});
+        if(window.jsQR)return;
+      }catch(e){}
+    }
+    throw new Error('Pemindai gagal dimuat (periksa koneksi internet). Pakai tombol Foto QR atau ketik kode manual di bawah.');
+  })();
+  jsqrP.catch(()=>{jsqrP=null}); // percobaan berikutnya mulai dari awal
+  return jsqrP;
 }
 function stopScan(){
   clearTimeout(scanTimer);scanBusy=false;torchOn=false;scanDet=null;scanTrack=null;
