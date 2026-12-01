@@ -94,7 +94,7 @@
      <section class="card"><h2>Aktivitas terbaru</h2><div class="dlist" id="dAct"></div></section>
      <section class="card"><h2>Kalibrasi jatuh tempo<button type="button" class="more" data-go="kal">Lihat semua</button></h2><div class="dlist" id="dKal"></div></section>
      <section class="card"><h2>Sedang dipinjam<button type="button" class="more" data-go="pinjam">Lihat semua</button></h2><div class="dlist" id="dPin"></div></section>
-     <section class="card"><h2>Stok P3K perlu perhatian<button type="button" class="more" data-go="p3k">Buka P3K</button></h2><div class="dlist" id="dP3k"></div></section>
+     <section class="card"><h2>Stok perlu perhatian<button type="button" class="more" data-go="p3k">Buka P3K</button></h2><div class="dlist" id="dP3k"></div></section>
     </div>
    </section>
 
@@ -102,13 +102,13 @@
     <section class="card full" id="dbCard">
   <h2 class="h2flex"><span class="num"><svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg></span>Database barang <span id="stat"></span></h2>
   <div class="chips" id="alerts"></div>
+  <div class="ctabs" id="catTabs" role="tablist" aria-label="Klasifikasi barang"></div>
   <div class="tools mobar" id="mobar">
    <input id="cariM" placeholder="Cari kode / nama / S/N / lokasi / peminjam" aria-label="Cari barang" autocomplete="off">
    <div class="qf" id="qf" aria-label="Filter cepat"></div>
   </div>
   <div class="tools">
-   <input id="cari" placeholder="Cari kode / nama / S/N / lokasi / peminjam">
-   <select id="fkat"><option value="">Semua klasifikasi</option></select>
+   <input id="cari" placeholder="Cari kode / jenis / ukuran / S/N / lokasi / peminjam">
    <select id="fstat">
     <option value="">Semua status</option>
     <option value="lewat">Kalibrasi lewat</option>
@@ -135,8 +135,8 @@
   </div>
   <p class="hint mohint">Ketuk barang untuk detail &amp; aksi · centang di kiri untuk memilih beberapa barang.</p>
   <label class="selallm"><input type="checkbox" id="selAllM"> <span id="selAllMt">Pilih semua</span></label>
-  <div class="tw"><table>
-   <thead><tr><th><input type="checkbox" id="selAll" aria-label="Pilih semua"></th><th>Kode</th><th>Nama barang</th><th>S/N</th><th>Lokasi</th><th>Kondisi</th><th>Kalibrasi</th><th>Status</th><th>Aksi</th></tr></thead>
+  <div class="tw"><table id="tblBarang" data-tab="">
+   <thead><tr><th><input type="checkbox" id="selAll" aria-label="Pilih semua"></th><th>Kode</th><th>Jenis barang</th><th class="c-sn">S/N</th><th>Lokasi</th><th>Kondisi</th><th class="c-kal">Kalibrasi</th><th class="c-st" id="thSt">Status</th><th>Aksi</th></tr></thead>
    <tbody id="rows"></tbody>
   </table></div>
   <div class="more" id="moreWrap" hidden><button type="button" class="btn sec" id="more"></button></div>
@@ -265,38 +265,28 @@
   </div>
   <label>Klasifikasi</label>
   <div class="cats" id="cats"></div>
-  <div class="catadd" id="catAdd" hidden>
-   <div class="row">
-    <div><label for="ncKode">Kode (2–4 huruf/angka)</label><input id="ncKode" maxlength="4" placeholder="mis. SFT" autocapitalize="characters"></div>
-    <div><label for="ncNama">Nama klasifikasi</label><input id="ncNama" placeholder="mis. APD / Safety"></div>
-   </div>
-   <div class="acts">
-    <button type="button" class="btn" id="ncOk">Tambah klasifikasi</button>
-    <button type="button" class="btn sec" id="ncBatal">Batal</button>
-   </div>
-  </div>
-  <button type="button" class="linkbtn" id="catDel" hidden>Hapus klasifikasi ini (belum dipakai)</button>
   <div class="prev"><span id="nextLbl">Kode berikutnya</span><code id="nextCode">-</code></div>
-  <p class="sub" data-np="1">Identitas barang</p>
-  <label id="namaLbl">Nama barang *</label>
+  <p class="sub" data-c="INVT TEST TOOL MTR">Identitas barang</p>
+  <label id="namaLbl" for="nama">Jenis barang *</label>
   <input id="nama" placeholder="mis. Insulation Tester / Torque Wrench / Kabel NYY">
-  <div class="row3" data-np="1">
+  <div data-c="INVT TEST TOOL MTR"><label for="ukuran">Ukuran / detail lainnya</label><input id="ukuran" placeholder="mis. 120 × 60 cm / 2,5 mm² / M10 × 50"></div>
+  <div class="row3" data-c="TEST TOOL">
    <div><label>Merk</label><input id="merk"></div>
    <div><label>Tipe / Model</label><input id="tipe"></div>
    <div><label>Serial number</label><input id="sn"></div>
   </div>
   <p class="sub">Penyimpanan &amp; penanggung jawab</p>
   <div class="row3">
-   <div data-np="1"><label>Jumlah</label><input id="qty" type="number" min="1" value="1"></div>
+   <div id="qtyBox" data-c="INVT TEST TOOL MTR"><label>Jumlah</label><input id="qty" type="number" min="1" value="1"></div>
    <div><label>Lokasi simpan</label><input id="lok" placeholder="mis. Gudang A / Rak 3"></div>
-   <div data-np="1"><label>Kondisi</label>
+   <div data-c="INVT TEST TOOL MTR"><label>Kondisi</label>
     <select id="kon"><option>Baik</option><option>Perlu kalibrasi</option><option>Perlu perbaikan</option><option>Rusak</option></select></div>
   </div>
   <div class="row">
-   <div><label>PIC / Penanggung jawab</label><input id="pic"></div>
+   <div data-c="TEST TOOL MTR P3K"><label>PIC / Penanggung jawab</label><input id="pic"></div>
    <div><label>Tgl registrasi</label><input id="tgl" type="date"></div>
   </div>
-  <details id="kalBox" class="kal" data-np="1">
+  <details id="kalBox" class="kal" data-c="TEST">
    <summary>Kalibrasi (opsional)</summary>
    <div class="row">
     <div><label>Kalibrasi terakhir</label><input id="kalLast" type="date"></div>
@@ -308,13 +298,25 @@
    </div>
    <p class="hint">Jadwal berikutnya terisi otomatis dari tanggal terakhir + interval, dan masih bisa diubah manual.</p>
   </details>
+  <div id="mtrBox" data-c="MTR">
+   <p class="sub">Material habis pakai</p>
+   <label class="chkl"><input type="checkbox" id="mtrCons"><span>Material consumable (habis pakai), dihitung per stok</span></label>
+   <div id="mtrFields" hidden>
+    <div class="row3">
+     <div><label for="mtrStok">Stok awal</label><input id="mtrStok" type="number" min="0" inputmode="numeric" value="0"></div>
+     <div><label for="mtrMin">Stok minimum</label><input id="mtrMin" type="number" min="0" inputmode="numeric" placeholder="untuk peringatan"></div>
+     <div><label for="mtrSat">Satuan</label><input id="mtrSat" list="satList" value="pcs"><datalist id="satList"></datalist></div>
+    </div>
+    <p class="hint" id="mtrHint"></p>
+   </div>
+  </div>
   <label>Keterangan</label>
   <textarea id="ket" rows="2"></textarea>
-  <div class="fotobox" data-np="1">
+  <div class="fotobox" data-c="INVT TEST TOOL MTR">
    <label>Foto barang <span class="opt">(opsional, satu foto)</span></label>
    <div class="frow">
     <div class="fprev" id="fPrev"></div>
-    <div class="facts">
+    <div class="fcol">
      <div class="fbtns"><button type="button" class="btn sec" id="fPick">Ambil / pilih foto</button><button type="button" class="btn dg" id="fClear" hidden>Hapus foto</button></div>
      <p class="hint" id="fHint"></p>
     </div>
@@ -495,6 +497,25 @@
 </dialog>
 
 <input type="file" id="fQuick" accept="image/*" hidden>
+<dialog id="dlgStok">
+ <form id="fStok">
+  <div class="dhead">
+   <i class="dico"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></i>
+   <div><h3 id="stTitle">Catat pemakaian</h3><p class="dsubt"><code id="stKode"></code> · <span id="stNama"></span></p></div>
+  </div>
+  <label for="stJml" id="stJmlLbl">Jumlah</label>
+  <input id="stJml" type="number" min="1" inputmode="numeric" required>
+  <label for="stOleh">Oleh</label>
+  <input id="stOleh" autocomplete="off" placeholder="Nama pemakai / petugas">
+  <label for="stCat">Catatan <span class="opt">(opsional)</span></label>
+  <input id="stCat" autocomplete="off" placeholder="mis. untuk proyek / pekerjaan">
+  <div class="err" id="stErr"></div>
+  <div class="acts">
+   <button class="btn" type="submit" id="stOk">Simpan</button>
+   <button class="btn sec" type="button" data-close="dlgStok">Batal</button>
+  </div>
+ </form>
+</dialog>
 <dialog id="dlgFoto" class="dlgfoto">
  <img id="fBig" alt="Foto barang">
  <p class="dsubt" id="fBigCap"></p>

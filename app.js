@@ -1,14 +1,14 @@
 /* ================= konfigurasi ================= */
-const BASE_CATS={TST:'Alat Test',MEK:'Mekanikal',ELC:'Electrical'};
+const BASE_CATS={INVT:'Inventaris',TEST:'Alat Test',TOOL:'Tools',MTR:'Material',P3K:'Kotak P3K'}; // klasifikasi tetap
 const KONDISI=['Baik','Perlu kalibrasi','Perlu perbaikan','Rusak'];
-const BU='HV';
+const ORG='EEI',ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII']; // kode: 0001/TEST-EEI/I/2027
 const LS='kode-barang-v1',LSC='kode-barang-cats-v1';
 const SOON=30; // hari: batas peringatan kalibrasi
 const $=id=>document.getElementById(id);
 
 const CATS={};
 Object.entries(BASE_CATS).forEach(([k,n])=>CATS[k]={n});
-let cat='TST',items=[],col=null,lastItem=null,editing=null,dlgKode=null;
+let cat='TEST',fk='',items=[],col=null,lastItem=null,editing=null,dlgKode=null;
 const sel=new Set();let visible=[]; // sel = kode yang dicentang, visible = kode pada tabel saat ini
 const LSQ='kode-barang-qr-v1';
 let qrMode='link',qrBase='',loaded=false; // loaded = data sudah selesai dimuat
@@ -43,84 +43,44 @@ async function api(body){ // POST sebagai text/plain agar tidak memicu preflight
 async function refresh(){
   const r=await fetch(API.URL+'?action=list&token='+encodeURIComponent(API.TOKEN)),j=await r.json();
   if(!j.ok)throw new Error(j.error||'Gagal memuat');
-  (j.cats||[]).forEach(c=>{if(/^[A-Z0-9]{2,4}$/.test(c.kode)&&!CATS[c.kode])CATS[c.kode]={n:c.nama,custom:true}});
   items=j.items||[];
   delete $('stat').dataset.lock;
   if(lastItem)lastItem=items.find(i=>i.kode===lastItem.kode)||null;
-  saveCustomCats();render();drawCats();drawFilter();
+  render();drawCats();
 }
 const catName=k=>CATS[k]?.n||k;
 const P3K_KAT='P3K'; // kode klasifikasi P3K (klasifikasi apa pun yang namanya memuat "P3K" juga dikenali)
-const isP3K=k=>k===P3K_KAT||/p3k/i.test(CATS[k]?.n||'');
+const isP3K=k=>k===P3K_KAT;
+const canLoan=k=>k==='TEST'||k==='TOOL';   // boleh dipinjam
+const hasKal=k=>k==='TEST';                // punya data kalibrasi
+const isCons=i=>!!(i&&i.consumable);       // material habis pakai (dihitung per stok)
+const findItem=k=>items.find(i=>i.kode===k)||items.find(i=>i.kodeLama===k); // kode lama (HV-...) tetap dikenali
 const tools=()=>items.filter(i=>!isP3K(i.kat)); // barang biasa; kotak P3K punya kartu sendiri
 $('tgl').value=today();
 
-/* ================= klasifikasi (bisa tambah manual) ================= */
-function loadCustomCats(){
-  try{
-    const o=JSON.parse(localStorage.getItem(LSC)||'{}');
-    Object.entries(o).forEach(([k,n])=>{if(/^[A-Z0-9]{2,4}$/.test(k)&&!CATS[k]&&typeof n==='string'&&n)CATS[k]={n,custom:true}});
-  }catch(e){}
+/* ================= klasifikasi (tetap) & tab daftar ================= */
+function drawTabs(){
+  const cnt={};tools().forEach(i=>cnt[i.kat]=(cnt[i.kat]||0)+1);
+  const tabs=[['','Semua']].concat(['INVT','TEST','TOOL','MTR'].map(k=>[k,CATS[k].n]));
+  $('catTabs').innerHTML=tabs.map(([k,n])=>`<button type="button" class="ctab${k===fk?' on':''}" data-k="${k}" role="tab" aria-selected="${k===fk}">${esc(n)}<i>${k?(cnt[k]||0):tools().length}</i></button>`).join('')
+    +`<button type="button" class="ctab" data-go="p3k">${esc(CATS.P3K.n)}<i>${items.filter(i=>isP3K(i.kat)).length}</i></button>`;
+  $('tblBarang').dataset.tab=fk;
+  $('thSt').textContent=fk==='MTR'?'Stok':'Status';
 }
-function saveCustomCats(){
-  const o={};Object.entries(CATS).forEach(([k,v])=>{if(v.custom)o[k]=v.n});
-  try{localStorage.setItem(LSC,JSON.stringify(o))}catch(e){}
-}
-// klasifikasi yang dipakai barang (mis. dari database bersama) otomatis ikut muncul
-function syncCats(){
-  let ch=false;
-  items.forEach(i=>{if(i.kat&&!CATS[i.kat]){CATS[i.kat]={n:i.katNama||i.kat,custom:true};ch=true}});
-  if(ch){saveCustomCats();drawCats();drawFilter()}
-}
-function drawFilter(){
-  const v=$('fkat').value;
-  $('fkat').innerHTML='<option value="">Semua klasifikasi</option>'+Object.entries(CATS).filter(([k])=>!isP3K(k)).map(([k,c])=>`<option value="${k}">${esc(c.n)}</option>`).join('');
-  $('fkat').value=CATS[v]?v:'';
-}
+$('catTabs').onclick=e=>{const b=e.target.closest('.ctab[data-k]');if(!b)return;fk=b.dataset.k;shownN=0;render()};
 function drawCats(){
-  $('cats').innerHTML=Object.entries(CATS).map(([k,v])=>`<button type="button" class="cat ${k===cat?'on':''}" data-k="${k}"${editing?' disabled':''}><b>${esc(v.n)}</b></button>`).join('')
-    +`<button type="button" class="cat add" data-add="1"${editing?' disabled':''}><b>+</b><small>Tambah klasifikasi</small></button>`;
-  $('cats').querySelectorAll('.cat').forEach(b=>b.onclick=()=>{
-    if(b.dataset.add){toggleAdd(true);return}
-    cat=b.dataset.k;drawCats();showNext();
-  });
-  const c=CATS[cat];
-  $('catDel').hidden=!(c&&c.custom&&!editing&&!items.some(i=>i.kat===cat));
+  $('cats').innerHTML=Object.entries(CATS).map(([k,v])=>`<button type="button" class="cat ${k===cat?'on':''}" data-k="${k}"${editing?' disabled':''}><b>${esc(v.n)}</b></button>`).join('');
+  $('cats').querySelectorAll('.cat').forEach(b=>b.onclick=()=>{cat=b.dataset.k;drawCats();showNext()});
   applyMode();
 }
-function toggleAdd(show){
-  $('catAdd').hidden=!show;
-  if(show){$('ncKode').value='';$('ncNama').value='';$('ncKode').focus()}
-}
-async function addCat(){
-  const k=$('ncKode').value.trim().toUpperCase(),n=$('ncNama').value.trim();
-  if(!/^[A-Z0-9]{2,4}$/.test(k)){msg('Kode klasifikasi harus 2–4 huruf/angka, tanpa spasi atau tanda baca.',1);return}
-  if(CATS[k]){msg('Kode "'+k+'" sudah dipakai oleh '+CATS[k].n+'.',1);return}
-  if(!n){msg('Nama klasifikasi wajib diisi.',1);return}
-  if(Object.values(CATS).some(v=>v.n.toLowerCase()===n.toLowerCase())){msg('Nama klasifikasi "'+n+'" sudah ada.',1);return}
-  if(API){try{await api({action:'saveCat',kode:k,nama:n})}catch(e){msg(e.message||'Gagal menyimpan klasifikasi',1);return}}
-  CATS[k]={n,custom:true};saveCustomCats();
-  cat=k;toggleAdd(false);drawCats();drawFilter();showNext();
-  msg('Klasifikasi ditambahkan: '+n+' ('+k+')');
-}
-$('ncOk').onclick=addCat;
-$('ncBatal').onclick=()=>toggleAdd(false);
-$('ncKode').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')};
-$('ncNama').onkeydown=$('ncKode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addCat()}};
-$('catDel').onclick=async()=>{
-  const c=CATS[cat];if(!c||!c.custom)return;
-  if(items.some(i=>i.kat===cat)){msg('Klasifikasi masih dipakai barang.',1);return}
-  if(!confirm('Hapus klasifikasi "'+c.n+'" ('+cat+')?'))return;
-  if(API){try{await api({action:'deleteCat',kode:cat})}catch(e){msg(e.message||'Gagal menghapus klasifikasi',1);return}}
-  delete CATS[cat];saveCustomCats();cat='TST';drawCats();drawFilter();showNext();msg('Klasifikasi dihapus.');
-};
 
 /* ================= kode ================= */
-function genCode(kat,tgl,list=items){
-  const y=(tgl||today()).slice(2,4),pre=`${BU}-${kat}-${y}-`;
+const KODE_P=/^(\d{4,})\/([A-Z0-9]{2,4})-EEI\/([IVX]{1,4})\/(\d{4})$/;
+function genCode(kat,tgl,list=items){ // nomor urut per klasifikasi, direset tiap tahun
+  const d=tgl||today(),y=d.slice(0,4);
   let max=0;
-  list.forEach(i=>{if(i.kode&&i.kode.startsWith(pre)){const n=parseInt(i.kode.slice(pre.length),10);if(n>max)max=n}});
-  return pre+String(max+1).padStart(4,'0');
+  list.forEach(i=>{const m=KODE_P.exec(i.kode||'');if(m&&m[2]===kat&&m[4]===y){const n=parseInt(m[1],10);if(n>max)max=n}});
+  return String(max+1).padStart(4,'0')+'/'+kat+'-'+ORG+'/'+ROMAN[(+d.slice(5,7)||1)-1]+'/'+y;
 }
 function showNext(){
   $('nextLbl').textContent=editing?'Kode (tetap)':'Kode berikutnya';
@@ -143,7 +103,7 @@ function statusMatch(it,st){
   if(st==='telat')return pinjamLate(it);
   if(st==='kal')return ['lewat','segera'].includes(kalState(it).k);
   if(st==='rusak')return it.kondisi==='Rusak'||it.kondisi==='Perlu perbaikan';
-  if(st==='tersedia')return !it.pinjam;
+  if(st==='tersedia')return canLoan(it.kat)&&!it.pinjam;
   return true;
 }
 
@@ -155,9 +115,9 @@ const baseURL=()=>{const b=(qrBase||defaultBase()).trim().replace(/#.*$/,'');ret
 function qrPayload(it){
   if(qrMode==='link'){
     const own=/^https?:\/\/\S+$/i.test((qrBase||'').trim())?qrBase.trim().replace(/#.*$/,''):'';
-    if(own)return own+'#'+it.kode;                                   // alamat aplikasi yang diisi manual
+    if(own)return own+'#'+encodeURIComponent(it.kode);                                   // alamat aplikasi yang diisi manual
     if(API)return API.URL+'?kode='+encodeURIComponent(it.kode);      // halaman publik dari Apps Script
-    const b=baseURL();if(b)return b+'#'+it.kode;
+    const b=baseURL();if(b)return b+'#'+encodeURIComponent(it.kode);
   }
   const L=[it.kode,catName(it.kat)+' - '+it.nama,
     (it.merk||it.tipe)&&'Merk/Tipe: '+[it.merk,it.tipe].filter(Boolean).join(' / '),
@@ -173,18 +133,20 @@ function doPrint(){
 }
 function lblTone(it){return isP3K(it.kat)?'p3k':it.kondisi==='Rusak'?'rusak':it.kondisi==='Perlu kalibrasi'?'kal':it.kondisi==='Perlu perbaikan'?'perb':''}
 const TONE_TXT={rusak:'RUSAK',kal:'KALIBRASI',perb:'PERBAIKAN'};
+const codeH=k=>esc(k).replace(/\//g,'/<wbr>'); // boleh pecah baris setelah tanda /
 function labelHTML(it){
   const tn=lblTone(it);
   const head=tn==='p3k'
     ?`<div class="h"><span class="hl"><img class="lg" src="${LOGO_W}" alt=""><span>KOTAK P3K</span></span><svg class="pk" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg></div>`
     :`<div class="h"><span class="hl"><img class="lg" src="${tn?LOGO_W:LOGO}" alt=""><span>ASSET TAG${tn?' · '+TONE_TXT[tn]:''}</span></span><span>${esc(catName(it.kat))}</span></div>`;
-  const mk=esc([it.merk,it.tipe].filter(Boolean).join(' / ')),sn=it.sn?' · S/N '+esc(it.sn):'';
+  const eq=it.kat==='TEST'||it.kat==='TOOL';  // label hanya memuat detail: kode, jenis, ukuran (merk/S/N hanya alat)
+  const mk=esc((eq?[[it.merk,it.tipe].filter(Boolean).join(' / '),it.ukuran]:[it.ukuran]).filter(Boolean).join(' · ')),sn=eq&&it.sn?' · S/N '+esc(it.sn):'';
   if(tn==='p3k'){ // label khusus kotak P3K: QR membuka halaman pencatatan pemakaian isi
-    if(useQR())return head+`<div class="q"><div class="qr"></div><div class="qd"><div class="c">${esc(it.kode)}</div><b>${esc(it.nama)}</b><span>Lokasi: ${esc(it.lokasi||'-')}</span><span>Scan: catat pemakaian isi</span><span>Reg: ${esc(it.tgl||'')}</span></div></div>`;
-    return head+`<div class="c">${esc(it.kode)}</div>\n  <div class="d"><b>${esc(it.nama)}</b><br>Lokasi: ${esc(it.lokasi||'-')}<br>Scan QR untuk catat pemakaian</div>`;
+    if(useQR())return head+`<div class="q"><div class="qr"></div><div class="qd"><div class="c">${codeH(it.kode)}</div><b>${esc(it.nama)}</b><span>Lokasi: ${esc(it.lokasi||'-')}</span><span>Scan: catat pemakaian isi</span><span>Reg: ${esc(it.tgl||'')}</span></div></div>`;
+    return head+`<div class="c">${codeH(it.kode)}</div>\n  <div class="d"><b>${esc(it.nama)}</b><br>Lokasi: ${esc(it.lokasi||'-')}<br>Scan QR untuk catat pemakaian</div>`;
   }
-  if(useQR())return head+`<div class="q"><div class="qr"></div><div class="qd"><div class="c">${esc(it.kode)}</div><b>${esc(it.nama)}</b><span>${mk}${sn}</span><span>Lokasi: ${esc(it.lokasi||'-')}</span><span>Reg: ${esc(it.tgl||'')}</span></div></div>`;
-  return head+`<div class="c">${esc(it.kode)}</div>
+  if(useQR())return head+`<div class="q"><div class="qr"></div><div class="qd"><div class="c">${codeH(it.kode)}</div><b>${esc(it.nama)}</b><span>${mk}${sn}</span><span>Lokasi: ${esc(it.lokasi||'-')}</span><span>Reg: ${esc(it.tgl||'')}</span></div></div>`;
+  return head+`<div class="c">${codeH(it.kode)}</div>
   <div class="d"><b>${esc(it.nama)}</b><br>${mk}${sn}<br>Lokasi: ${esc(it.lokasi||'-')} · Reg: ${esc(it.tgl||'')}</div>`;
 }
 function drawCode(root,it){
@@ -354,22 +316,24 @@ const isMob=()=>window.matchMedia('(max-width:700px)').matches;
 const PAGE=()=>isMob()?15:50;
 let shownN=0,lastSig=null;const expanded=new Set();
 function render(){
-  syncCats();
-  const q=$('cari').value.toLowerCase().trim(),f=$('fkat').value,st=$('fstat').value;
+  drawTabs();
+  const q=$('cari').value.toLowerCase().trim(),f=fk,st=$('fstat').value;
   const list=tools().filter(i=>(!f||i.kat===f)&&statusMatch(i,st)&&
-      (!q||[i.kode,i.nama,i.sn,i.lokasi,i.merk,i.tipe,i.pinjam&&i.pinjam.oleh,i.pinjam&&i.pinjam.proyek].join(' ').toLowerCase().includes(q)))
+      (!q||[i.kode,i.kodeLama,i.nama,i.ukuran,i.sn,i.lokasi,i.merk,i.tipe,i.pinjam&&i.pinjam.oleh,i.pinjam&&i.pinjam.proyek].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>b.kode.localeCompare(a.kode));
   const sig=q+'|'+f+'|'+st;if(sig!==lastSig){lastSig=sig;shownN=0}
   const lim=Math.max(shownN,PAGE()),part=list.slice(0,lim),rest=list.length-part.length;
   const known=new Set(items.map(i=>i.kode));sel.forEach(k=>{if(!known.has(k))sel.delete(k)});
   visible=list.map(i=>i.kode);
   $('rows').innerHTML=part.map(i=>{
-    const ks=kalState(i);
+    const ks=kalState(i),loan=canLoan(i.kat),cons=isCons(i);
     const kal=ks.k?`<span class="bdg ${ks.c}">${esc(ks.t)}</span> <small>${esc(fmtID(i.kalNext))}</small>`:'<small>-</small>';
-    const pj=i.pinjam
+    const pj=loan?(i.pinjam
       ?`<span class="bdg ${pinjamLate(i)?'er':'wr'}">${pinjamLate(i)?'Telat kembali':'Dipinjam'}</span> <small>${esc(i.pinjam.oleh)}</small>`
-      :'<span class="plain">Tersedia</span>';
-    const hasHist=i.pinjam||(i.riwayat&&i.riwayat.length);
+      :'<span class="plain">Tersedia</span>')
+      :cons?`<b>${i.stok}</b> ${esc(i.satuan||'')} ${isiBadges({stok:i.stok,min:i.min})}`:'<span class="plain">-</span>';
+    const sub=esc([[i.merk,i.tipe].filter(Boolean).join(' / '),i.ukuran].filter(Boolean).join(' · '));
+    const hasHist=loan&&(i.pinjam||(i.riwayat&&i.riwayat.length));
     const k=esc(i.kode);
     const kc=i.kondisi==='Rusak'?' k-rusak':i.kondisi==='Perlu kalibrasi'?' k-kal':i.kondisi==='Perlu perbaikan'?' k-perb':'';
     const kon=i.kondisi==='Baik'?'<span class="plain">Baik</span>':`<span class="bdg ${kondCls(i.kondisi)}">${esc(i.kondisi)}</span>`;
@@ -379,6 +343,7 @@ function render(){
     if(i.kondisi==='Rusak')cbl.push([3,'<span class="bdg er">Rusak</span>']);
     else if(i.kondisi==='Perlu perbaikan'||i.kondisi==='Perlu kalibrasi')cbl.push([2,`<span class="bdg ${kondCls(i.kondisi)}">${esc(i.kondisi)}</span>`]);
     if(ks.k==='lewat')cbl.push([3,`<span class="bdg ${ks.c}">Kal. lewat</span>`]);else if(ks.k==='segera')cbl.push([1,`<span class="bdg ${ks.c}">Kal. segera</span>`]);
+    if(cons){const sx=isiState({stok:i.stok,min:i.min});if(sx.out)cbl.push([3,'<span class="bdg er">Habis</span>']);else if(sx.low)cbl.push([2,'<span class="bdg wr">Menipis</span>'])}
     cbl.sort((x,y)=>y[0]-x[0]);
     const cb=cbl.slice(0,2).map(x=>x[1]).join('')+(cbl.length>2?`<span class="bdg">+${cbl.length-2}</span>`:'');
     const th1=fotoImg(i,'thm',96),th2=fotoImg(i,'thm dk',96); // thumbnail: kolom sendiri di HP, di samping nama di desktop
@@ -389,9 +354,10 @@ function render(){
       k:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
       r:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
       f:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
-      d:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'};
-    return `<tr class="${lastItem&&lastItem.kode===i.kode?'sel':''}${expanded.has(i.kode)?' open':''}${kc}" data-row="${k}"><td><input type="checkbox" class="selr" data-k="${k}"${sel.has(i.kode)?' checked':''} aria-label="Pilih ${k}"></td><td class="th">${th1}</td><td class="code" data-label="Kode"><a href="#${k}" title="Lihat detail">${k}</a><small class="dsub">${esc(catName(i.kat))}</small></td><td class="mo" data-label="Klasifikasi">${esc(catName(i.kat))}</td><td data-label="Nama" class="nm">${th2}${esc(i.nama)}${mt?`<small class="dsub">${mt}</small>`:''}</td><td class="cb">${cb}</td><td class="mo" data-label="Merk / Tipe">${mt}</td><td data-label="S/N" class="sn">${esc(i.sn)}</td><td data-label="Lokasi">${esc(i.lokasi)}</td><td data-label="Kondisi">${kon}</td><td data-label="Kalibrasi">${kal}</td><td data-label="Status">${pj}</td><td class="mo" data-label="Tgl">${esc(i.tgl)}</td>
-    <td class="aksi">${ib('data-p','sec','Cetak label',IC.p,'Label')}${ib('data-e','sec','Edit',IC.e,'Edit')}${i.pinjam?ib('data-k','sec','Kembalikan',IC.k,'Kembalikan'):ib('data-b','sec','Pinjamkan',IC.b,'Pinjam')}${i.pinjam?ib('data-j','sec','Cetak form peminjaman',IC.f,'Form'):''}${hasHist?ib('data-r','sec','Riwayat',IC.r,'Riwayat'):''}${ib('data-d','dg','Hapus',IC.d,'Hapus')}</td></tr>`;
+      d:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+      s:'<path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/>'};
+    return `<tr class="${lastItem&&lastItem.kode===i.kode?'sel':''}${expanded.has(i.kode)?' open':''}${kc}" data-row="${k}"><td><input type="checkbox" class="selr" data-k="${k}"${sel.has(i.kode)?' checked':''} aria-label="Pilih ${k}"></td><td class="th">${th1}</td><td class="code" data-label="Kode"><a href="#${k}" title="Lihat detail">${k}</a><small class="dsub">${esc(catName(i.kat))}</small></td><td class="mo" data-label="Klasifikasi">${esc(catName(i.kat))}</td><td data-label="Nama" class="nm">${th2}${esc(i.nama)}${sub?`<small class="dsub">${sub}</small>`:''}</td><td class="cb">${cb}</td><td class="mo" data-label="Merk / Tipe">${mt}</td><td data-label="S/N" class="sn c-sn">${esc(i.sn)}</td><td data-label="Lokasi">${esc(i.lokasi)}</td><td data-label="Kondisi">${kon}</td><td data-label="Kalibrasi" class="c-kal">${kal}</td><td data-label="${cons?'Stok':'Status'}" class="c-st">${pj}</td><td class="mo" data-label="Tgl">${esc(i.tgl)}</td>
+    <td class="aksi">${ib('data-p','sec','Cetak label',IC.p,'Label')}${ib('data-e','sec','Edit',IC.e,'Edit')}${loan?(i.pinjam?ib('data-k','sec','Kembalikan',IC.k,'Kembalikan'):ib('data-b','sec','Pinjamkan',IC.b,'Pinjam')):''}${cons?ib('data-s','sec','Catat pemakaian / isi ulang stok',IC.s,'Stok'):''}${loan&&i.pinjam?ib('data-j','sec','Cetak form peminjaman',IC.f,'Form'):''}${hasHist?ib('data-r','sec','Riwayat',IC.r,'Riwayat'):''}${ib('data-d','dg','Hapus',IC.d,'Hapus')}</td></tr>`;
   }).join('');
   $('empty').hidden=list.length>0;
   $('moreWrap').hidden=rest<=0;
@@ -409,8 +375,9 @@ function render(){
 }
 $('rows').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
-  const {p,e:ed,b:bw,k:kb,r,d,j}=b.dataset;
+  const {p,e:ed,b:bw,k:kb,r,d,j,s:st}=b.dataset;
   if(j)printLoanForm(j);
+  if(st)showDetail(st);
   if(p){lastItem=items.find(i=>i.kode===p);label(lastItem);render();go('label')}
   if(ed)startEdit(ed);
   if(bw)openPinjam(bw);
@@ -433,15 +400,17 @@ $('rows').onclick=async e=>{
 /* ================= form / edit ================= */
 const KALF=['kalLast','kalInt','kalNext','kalNo'];
 function clearForm(){
-  ['nama','merk','tipe','sn','lok','pic','ket',...KALF].forEach(k=>$(k).value='');
+  ['nama','ukuran','merk','tipe','sn','lok','pic','ket','mtrMin',...KALF].forEach(k=>$(k).value='');
+  $('mtrCons').checked=false;$('mtrStok').value=0;$('mtrSat').value='pcs';
   $('qty').value=1;$('kon').value='Baik';$('tgl').value=today();$('kalBox').open=false;
   edP3k&&edP3k.clear();
   ffReset();
 }
 function startEdit(kode){
   const it=items.find(i=>i.kode===kode);if(!it)return;
-  editing=kode;cat=it.kat;toggleAdd(false);
-  $('nama').value=it.nama||'';$('merk').value=it.merk||'';$('tipe').value=it.tipe||'';$('sn').value=it.sn||'';
+  editing=kode;cat=it.kat;
+  $('nama').value=it.nama||'';$('ukuran').value=it.ukuran||'';
+  $('mtrCons').checked=!!it.consumable;$('mtrStok').value=it.stok??0;$('mtrMin').value=it.min||'';$('mtrSat').value=it.satuan||'pcs';$('merk').value=it.merk||'';$('tipe').value=it.tipe||'';$('sn').value=it.sn||'';
   $('qty').value=it.qty||1;$('lok').value=it.lokasi||'';$('kon').value=KONDISI.includes(it.kondisi)?it.kondisi:'Baik';
   $('pic').value=it.pic||'';$('tgl').value=it.tgl||today();$('ket').value=it.ket||'';
   $('kalLast').value=it.kalLast||'';$('kalInt').value=it.kalInt||'';$('kalNext').value=it.kalNext||'';$('kalNo').value=it.kalNo||'';
@@ -457,7 +426,7 @@ function endEdit(clear){
   drawCats();showNext();
 }
 $('batal').onclick=()=>{endEdit(true);msg('')};
-$('reset').onclick=()=>{endEdit(true);toggleAdd(false);msg('')};
+$('reset').onclick=()=>{endEdit(true);msg('')};
 
 // jadwal kalibrasi berikutnya otomatis = terakhir + interval
 function autoNext(){
@@ -469,7 +438,7 @@ $('kalLast').onchange=autoNext;$('kalInt').oninput=autoNext;
 $('simpan').onclick=async()=>{
   const keep=saveKeep;saveKeep=false;
   const nama=$('nama').value.trim();
-  if(!nama){msg(isP3K(cat)?'Nama kotak P3K wajib diisi (kolom paling atas).':'Nama barang wajib diisi.',1);$('nama').focus();return}
+  if(!nama){msg(isP3K(cat)?'Nama kotak P3K wajib diisi (kolom paling atas).':'Jenis barang wajib diisi.',1);$('nama').focus();return}
   const p3k=isP3K(cat);
   let isi=null;
   if(p3k&&!editing){ // kotak baru: isi dibaca dari kotak teks (bisa banyak sekaligus)
@@ -477,9 +446,9 @@ $('simpan').onclick=async()=>{
     if(r.errs.length){msg(r.errs[0]+(r.errs.length>1?' (+'+(r.errs.length-1)+' kesalahan lain)':''),1);$('p3kText').focus();return}
     isi=r.rows;
   }
-  const kalLast=p3k?'':$('kalLast').value,kalNext=p3k?'':$('kalNext').value;
+  const kalLast=hasKal(cat)?$('kalLast').value:'',kalNext=hasKal(cat)?$('kalNext').value:'';
   if(kalLast&&kalNext&&kalNext<kalLast){msg('Jadwal kalibrasi berikutnya tidak boleh lebih awal dari kalibrasi terakhir.',1);$('kalBox').open=true;return}
-  const sn=p3k?'':$('sn').value.trim();
+  const sn=(cat==='TEST'||cat==='TOOL')?$('sn').value.trim():'';
   if(sn&&items.some(i=>i.kode!==editing&&(i.sn||'').toLowerCase()===sn.toLowerCase())&&
      !confirm('S/N "'+sn+'" sudah terdaftar pada barang lain. Tetap simpan?'))return;
   const tgl=$('tgl').value||today();
@@ -490,7 +459,17 @@ $('simpan').onclick=async()=>{
     qty:Math.max(1,parseInt($('qty').value,10)||1),lokasi:$('lok').value.trim(),kondisi:$('kon').value,pic:$('pic').value.trim(),tgl,
     ket:$('ket').value.trim(),kalLast,kalInt:parseInt($('kalInt').value,10)||'',kalNext,kalNo:$('kalNo').value.trim(),
     dibuat:old?.dibuat||Date.now()});
-  if(p3k){Object.assign(it,{merk:'',tipe:'',sn:'',qty:1,kondisi:'Baik',kalLast:'',kalInt:'',kalNext:'',kalNo:''});if(isi)it.isi=isi}
+  const eq=cat==='TEST'||cat==='TOOL';
+  it.ukuran=p3k?'':$('ukuran').value.trim();
+  if(!eq)Object.assign(it,{merk:'',tipe:'',sn:''});
+  if(!hasKal(cat))Object.assign(it,{kalLast:'',kalInt:'',kalNext:'',kalNo:''});
+  if(cat==='INVT')it.pic='';
+  if(!canLoan(cat)){delete it.pinjam;delete it.riwayat}
+  if(cat==='MTR'&&$('mtrCons').checked){
+    Object.assign(it,{consumable:true,qty:1,satuan:$('mtrSat').value.trim()||'pcs',min:Math.max(0,parseInt($('mtrMin').value,10)||0)});
+    if(!(old&&old.consumable))it.stok=Math.max(0,parseInt($('mtrStok').value,10)||0); // stok barang lama hanya berubah lewat Catat pemakaian / Isi ulang / Koreksi
+  }else{delete it.consumable;delete it.stok;delete it.min;delete it.satuan}
+  if(p3k){Object.assign(it,{ukuran:'',merk:'',tipe:'',sn:'',qty:1,kondisi:'Baik',kalLast:'',kalInt:'',kalNext:'',kalNo:''});delete it.consumable;if(isi)it.isi=isi}
   if(editing)it.diubah=Date.now();
   $('simpan').disabled=true;
   try{
@@ -503,7 +482,7 @@ $('simpan').onclick=async()=>{
     }
     lastItem=saved;
     if(wasEdit)endEdit(true);
-    else{['nama','merk','tipe','sn','ket','kalLast','kalNext','kalNo'].forEach(k=>$(k).value='');$('qty').value=1;edP3k&&edP3k.clear();ffReset()}
+    else{['nama','ukuran','merk','tipe','sn','ket','kalLast','kalNext','kalNo','mtrMin'].forEach(k=>$(k).value='');$('mtrStok').value=0;$('mtrCons').checked=false;$('qty').value=1;edP3k&&edP3k.clear();ffReset();applyMode()}
     label(saved);render();
     msg((wasEdit?'Diperbarui: ':'Tersimpan: ')+saved.kode+(p3k&&!wasEdit?' · '+(saved.isi||[]).length+' jenis isi':'')+fnote,!!fnote);
     if(keep&&!wasEdit){toast('Tersimpan: '+saved.kode+' · isi barang berikutnya');try{$('nama').focus()}catch(e){}}
@@ -532,7 +511,12 @@ $('pjQuick').onclick=e=>{const b=e.target.closest('.qc');if(!b)return;const d=+b
 $('pjRecent').onclick=e=>{const b=e.target.closest('.qc');if(!b)return;$('pjOleh').value=b.dataset.n;$('pjProyek').focus()};
 $('pjTgl').oninput=$('pjRen').oninput=pjDur;
 /* ================= scan QR (kamera) ================= */
-const SCAN_RE=/[A-Za-z0-9]{2,6}-[A-Za-z0-9]{2,4}-\d{2}-\d{3,}/;
+const SCAN_RE=/\d{4,}\/[A-Z0-9]{2,4}-EEI\/[IVX]{1,4}\/\d{4}|[A-Z0-9]{2,6}-[A-Z0-9]{2,4}-\d{2}-\d{3,}/;
+function scanKode(text){ // teks QR / ketikan -> kode barang (kode lama otomatis dipetakan ke kode baru)
+  let t=String(text||'');try{t=decodeURIComponent(t)}catch(e){}
+  const m=SCAN_RE.exec(t.toUpperCase());if(!m)return '';
+  const it=findItem(m[0]);return it?it.kode:m[0];
+}
 let scanStream=null,scanTimer=0,scanBusy=false,scanDet=null,scanTrack=null,torchOn=false,scanBadAt=0,scanMode='detail',scanLastKode='',scanLastAt=0;
 const scCv=document.createElement('canvas'),scCx=scCv.getContext('2d',{willReadFrequently:true});
 function loadJsQR(){
@@ -550,12 +534,11 @@ function stopScan(){
 }
 // kembalikan true bila kode ditemukan & detail dibuka
 function handleScan(text){
-  const m=SCAN_RE.exec(String(text||''));
-  if(!m){
+  const kode=scanKode(text);
+  if(!kode){
     if(Date.now()-scanBadAt>1500){scanBadAt=Date.now();$('scErr').textContent='QR ini bukan label barang.'}
     return false;
   }
-  const kode=m[0].toUpperCase();
   if(scanMode==='cart'){ // toolbox pinjam: kamera tetap menyala, tiap alat masuk daftar
     const now=Date.now();
     if(kode===scanLastKode&&now-scanLastAt<2500)return false;
@@ -863,9 +846,9 @@ $('opScan').onclick=()=>openScan('opname');
 $('opForm').onsubmit=e=>{
   e.preventDefault();
   const v=$('opKode').value.trim();if(!v)return;
-  const m=SCAN_RE.exec(v);
-  if(!m){const b=$('opInfo');b.className='opinfo warn';b.textContent='Kode tidak valid.';b.hidden=false;return}
-  opFeedback(opMark(m[0].toUpperCase()));$('opKode').value='';
+  const kd=scanKode(v);
+  if(!kd){const b=$('opInfo');b.className='opinfo warn';b.textContent='Kode tidak valid.';b.hidden=false;return}
+  opFeedback(opMark(kd));$('opKode').value='';
 };
 $('opTabs').onclick=e=>{const b=e.target.closest('.chip');if(!b||!op)return;op.tab=b.dataset.t;opSave();opRender()};
 $('opList').onclick=e=>{
@@ -898,7 +881,7 @@ $('opDone').onclick=()=>{
 /* ================= cetak daftar barang (PDF) ================= */
 function listFilterText(){
   const p=[],q=$('cari').value.trim();
-  if($('fkat').value)p.push('Klasifikasi: '+$('fkat').selectedOptions[0].textContent);
+  if(fk)p.push('Klasifikasi: '+catName(fk));
   if($('fstat').value)p.push('Status: '+$('fstat').selectedOptions[0].textContent);
   if(q)p.push('Pencarian: "'+q+'"');
   return p.length?p.join(' · '):'';
@@ -1012,6 +995,7 @@ function printLoanForm(kode){
 
 function openPinjam(kode){
   const it=items.find(i=>i.kode===kode);if(!it)return;
+  if(!canLoan(it.kat)){toast('Barang '+catName(it.kat)+' tidak untuk dipinjam.',1);return}
   dlgKode=kode;
   $('pjKode').textContent=kode;$('pjNama').textContent=it.nama;
   $('pjMeta').innerHTML=(it.lokasi?'<span>'+esc(it.lokasi)+'</span>':'')+(it.merk||it.tipe?'<span>'+esc([it.merk,it.tipe].filter(Boolean).join(' / '))+'</span>':'')+'<span class="bdg '+kondCls(it.kondisi||'Baik')+'">'+esc(it.kondisi||'Baik')+'</span>';
@@ -1090,7 +1074,7 @@ function syncQrOpt(){} // opsi isi QR dihapus dari UI: QR selalu berupa tautan k
 
 /* ================= halaman detail barang (dibuka dari QR / klik kode) ================= */
 let dtCur=null;
-const KODE_RE=/^[A-Z0-9]{2,6}-[A-Z0-9]{2,4}-\d{2}-\d{3,}$/;
+const KODE_RE=/^(\d{4,}\/[A-Z0-9]{2,4}-EEI\/[IVX]{1,4}\/\d{4}|[A-Z0-9]{2,6}-[A-Z0-9]{2,4}-\d{2}-\d{3,})$/; // kode baru, atau kode lama (HV-...)
 function clearHash(){try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 function openFromHash(){
   let k='';
@@ -1099,7 +1083,8 @@ function openFromHash(){
   showDetail(k);
 }
 function showDetail(kode){
-  const it=items.find(i=>i.kode===kode);
+  const it=findItem(kode);
+  if(it)kode=it.kode;
   dtCur=kode;
   $('dtKode').textContent=kode;
   if(!it){
@@ -1118,9 +1103,11 @@ function showDetail(kode){
       :'<span class="bdg ok">Tersedia</span>';
     $('dtBody').innerHTML=(hasFoto(it)?`<div class="dtfotow">${fotoImg(it,'dtfoto',600)}<small>Ketuk foto untuk memperbesar</small></div>`:'')+`<div class="dtname">${esc(it.nama)}</div><dl class="dl">`
       +row('Klasifikasi',esc(catName(it.kat)))
+      +row('Ukuran / detail',esc(it.ukuran))
       +row('Merk / Tipe',esc([it.merk,it.tipe].filter(Boolean).join(' / ')))
       +row('Serial number',esc(it.sn))
-      +row('Jumlah',esc(it.qty))
+      +row('Jumlah',isCons(it)?'':esc(it.qty))
+      +row('Stok',isCons(it)?`<b>${esc(it.stok)}</b> ${esc(it.satuan||'')} ${isiBadges({stok:it.stok,min:it.min})}${it.min?`<br><small>minimum ${esc(it.min)}</small>`:''}`:'')
       +row('Lokasi simpan',esc(it.lokasi))
       +row('Kondisi',esc(it.kondisi))
       +row('PIC',esc(it.pic))
@@ -1128,10 +1115,12 @@ function showDetail(kode){
       +row('Kalibrasi terakhir',esc(fmtID(it.kalLast)))
       +row('Kalibrasi berikutnya',ks.k?`<span class="bdg ${ks.c}">${esc(ks.t)}</span> ${esc(fmtID(it.kalNext))}`:'')
       +row('No. sertifikat',esc(it.kalNo))
-      +row('Status',status)
+      +row('Status',canLoan(it.kat)?status:'')
       +row('Keterangan',esc(it.ket))
+      +row('Kode lama',esc(it.kodeLama))
       +'</dl>';
-    $('dtActs').innerHTML=(p?'<button class="btn" type="button" data-act="kembali">Kembalikan</button>':'<button class="btn" type="button" data-act="pinjam">Pinjam</button>')
+    $('dtActs').innerHTML=(canLoan(it.kat)?(p?'<button class="btn" type="button" data-act="kembali">Kembalikan</button>':'<button class="btn" type="button" data-act="pinjam">Pinjam</button>'):'')
+      +(isCons(it)?'<button class="btn" type="button" data-act="stokpakai">Catat pemakaian</button> <button class="btn sec" type="button" data-act="stokisi">Isi ulang</button> <button class="btn sec" type="button" data-act="stokkoreksi">Koreksi stok</button> <button class="btn sec" type="button" data-act="stoklog">Riwayat stok</button>':'')
       +(p?' <button class="btn sec" type="button" data-act="form">Cetak form</button>':'')
       +((p||(it.riwayat&&it.riwayat.length))?' <button class="btn sec" type="button" data-act="riwayat">Riwayat</button>':'')
       +' <button class="btn sec" type="button" data-act="foto">'+(hasFoto(it)?'Ganti foto':'Tambah foto')+'</button>'
@@ -1155,6 +1144,10 @@ $('dlgDetail').onclick=e=>{
   if(a==='p3kpdf')setTimeout(()=>printP3kDoc(k),120);
   if(a==='p3kadd')openP3kAdd(k);
   if(a==='p3klog')showP3kLog(k);
+  if(a==='stokpakai')openStok(k,'pakai');
+  if(a==='stokisi')openStok(k,'tambah');
+  if(a==='stokkoreksi')openStok(k,'koreksi');
+  if(a==='stoklog')showP3kLog(k);
 };
 $('dlgDetail').addEventListener('close',clearHash);
 window.addEventListener('hashchange',openFromHash);
@@ -1180,12 +1173,13 @@ $('rows').addEventListener('change',e=>{
 $('selAll').onchange=e=>{visible.forEach(k=>{if(e.target.checked)sel.add(k);else sel.delete(k)});render()};
 $('selAllM').onchange=$('selAll').onchange;
 $('tgl').onchange=showNext;
-$('cari').oninput=render;$('fkat').onchange=render;$('fstat').onchange=render;
+$('cari').oninput=render;$('fstat').onchange=render;
 
 /* ================= CSV ================= */
-const HEAD=['kode','kat','nama','merk','tipe','sn','qty','lokasi','kondisi','pic','tgl','ket','kalLast','kalInt','kalNext','kalNo','pinjamOleh','pinjamProyek','pinjamTgl','pinjamRencana','pinjamCat','riwayat'];
+const HEAD=['kode','kat','nama','ukuran','merk','tipe','sn','qty','lokasi','kondisi','pic','tgl','ket','kalLast','kalInt','kalNext','kalNo','pinjamOleh','pinjamProyek','pinjamTgl','pinjamRencana','pinjamCat','riwayat','consumable','stok','min','satuan'];
 function csvVal(i,k){
   if(k==='kat')return catName(i.kat);
+  if(k==='consumable')return i.consumable?'ya':'';
   if(k.startsWith('pinjam'))return i.pinjam?i.pinjam[k.slice(6).toLowerCase()]:'';
   if(k==='riwayat')return i.riwayat&&i.riwayat.length?JSON.stringify(i.riwayat):'';
   if(k==='foto')return i.foto?FOTO_VIEW+i.foto:'';
@@ -1230,7 +1224,7 @@ $('csvIn').onchange=async e=>{
     const head=rows[0].map(h=>h.trim().toLowerCase());
     if(!head.includes('nama')){msg('Kolom "nama" tidak ditemukan. Gunakan file hasil Ekspor CSV sebagai template.',1);return}
     const nameMap={};Object.entries(CATS).forEach(([k,v])=>{nameMap[k.toLowerCase()]=k;nameMap[v.n.toLowerCase()]=k});
-    const codeRe=new RegExp('^'+BU+'-([A-Z0-9]{2,4})-\\d{2}-\\d{4,}$');
+    const codeRe=KODE_P;
     const work=items.slice(),fresh=[],newCats={},autoGen=new Set();let skip=0;
     for(const r of rows.slice(1)){
       const g=k=>{const i=head.indexOf(k.toLowerCase());return i<0?'':String(r[i]??'').trim().replace(/^'(?=[=+\-@])/,'')};
@@ -1239,16 +1233,15 @@ $('csvIn').onchange=async e=>{
       const tgl=d('tgl')||today();
       let kode=g('kode'),kat=null;
       const m=codeRe.exec(kode);
-      if(m){ // klasifikasi dibaca dari kode, termasuk klasifikasi kustom yang belum ada di sini
-        kat=m[1];
-        if(!CATS[kat]&&!newCats[kat])newCats[kat]=g('kat')||kat;
-      }else kat=nameMap[(g('kat')||g('klasifikasi')).toLowerCase()]||cat;
+      if(m&&CATS[m[2]])kat=m[2]; // klasifikasi dibaca dari kode baru
+      else{kat=nameMap[(g('kat')||g('klasifikasi')).toLowerCase()]||(isP3K(cat)?'TEST':cat);kode=''} // kode lama / di luar format -> dibuat ulang
       if(kode&&work.some(i=>i.kode===kode)){skip++;continue}
       if(!kode){kode=genCode(kat,tgl,work);autoGen.add(kode)}
-      const it={kode,kat,katNama:CATS[kat]?.n||newCats[kat]||kat,nama,merk:g('merk'),tipe:g('tipe'),sn:g('sn'),qty:Math.max(1,parseInt(g('qty'),10)||1),
+      const it={kode,kat,katNama:CATS[kat].n,nama,ukuran:g('ukuran'),merk:g('merk'),tipe:g('tipe'),sn:g('sn'),qty:Math.max(1,parseInt(g('qty'),10)||1),
         lokasi:g('lokasi'),kondisi:KONDISI.includes(g('kondisi'))?g('kondisi'):'Baik',pic:g('pic'),tgl,ket:g('ket'),
         kalLast:d('kalLast'),kalInt:parseInt(g('kalInt'),10)||'',kalNext:d('kalNext'),kalNo:g('kalNo'),dibuat:Date.now()};
-      if(g('pinjamOleh'))it.pinjam={oleh:g('pinjamOleh'),proyek:g('pinjamProyek'),tgl:d('pinjamTgl')||today(),rencana:d('pinjamRencana'),cat:g('pinjamCat')};
+      if(kat==='MTR'&&/^(ya|1|true)$/i.test(g('consumable')))Object.assign(it,{consumable:true,qty:1,stok:Math.max(0,parseInt(g('stok'),10)||0),min:Math.max(0,parseInt(g('min'),10)||0),satuan:g('satuan')||'pcs'});
+      if(g('pinjamOleh')&&canLoan(kat))it.pinjam={oleh:g('pinjamOleh'),proyek:g('pinjamProyek'),tgl:d('pinjamTgl')||today(),rencana:d('pinjamRencana'),cat:g('pinjamCat')};
       const rw=g('riwayat');
       if(rw){try{const a=JSON.parse(rw);if(Array.isArray(a))it.riwayat=a.slice(-50)}catch(e){}}
       work.push(it);fresh.push(it);
@@ -1257,7 +1250,7 @@ $('csvIn').onchange=async e=>{
     const nc=Object.keys(newCats);
     if(!confirm('Impor '+fresh.length+' barang baru'+(skip?' ('+skip+' baris dilewati)':'')+(nc.length?'\nKlasifikasi baru: '+nc.map(k=>newCats[k]+' ('+k+')').join(', '):'')+'?'))return;
     nc.forEach(k=>{CATS[k]={n:newCats[k],custom:true}});
-    if(nc.length){saveCustomCats();drawCats();drawFilter()}
+    if(nc.length)drawCats();
     if(API){
       for(const k of nc)await api({action:'saveCat',kode:k,nama:newCats[k]});
       const rr=await api({action:'bulk',items:fresh.map(it=>autoGen.has(it.kode)?Object.assign({},it,{kode:''}):it)});
@@ -1296,14 +1289,22 @@ Buku catatan & pensil ; 1 ; set ; 1`;
 
 // formulir: tampilan berbeda saat klasifikasi P3K dipilih
 function applyMode(){
-  const p=isP3K(cat);
-  document.querySelectorAll('[data-np]').forEach(el=>el.hidden=p);
+  const p=isP3K(cat),eo=editing?items.find(i=>i.kode===editing):null;
+  document.querySelectorAll('[data-c]').forEach(el=>el.hidden=!el.dataset.c.split(' ').includes(cat));
+  const cons=cat==='MTR'&&$('mtrCons').checked;
+  $('mtrFields').hidden=!cons;
+  if(cons)$('qtyBox').hidden=true; // material habis pakai dihitung per stok, bukan jumlah
+  const lock=!!(eo&&eo.consumable);
+  $('mtrStok').disabled=lock;
+  $('mtrHint').textContent=lock?'Stok berubah lewat tombol Stok / Catat pemakaian, Isi ulang, atau Koreksi di detail barang, supaya tercatat di riwayat.':'Stok awal dicatat sebagai isi pertama. Peringatan muncul saat stok di bawah minimum.';
   $('p3kBox').hidden=!p||!!editing;
-  $('namaLbl').textContent=p?'Nama kotak P3K *':'Nama barang *';
-  $('nama').placeholder=p?'mis. Kotak P3K Gudang A / Kotak P3K Mobil Proyek':'mis. Insulation Tester / Torque Wrench / Kabel NYY';
+  const PH={INVT:'mis. Meja kerja / Kursi / Lemari arsip',TEST:'mis. Insulation Tester / Multimeter',TOOL:'mis. Torque Wrench / Bor / Tang',MTR:'mis. Kabel NYY / Baut M10 / Lakban',P3K:'mis. Kotak P3K Gudang A / Kotak P3K Mobil Proyek'};
+  $('namaLbl').textContent=p?'Nama kotak P3K *':'Jenis barang *';
+  $('nama').placeholder=PH[cat]||'';
   $('simpan').textContent=editing?'Simpan perubahan':(p?'Simpan kotak & buat label P3K':'Simpan & buat label');
   $('p3kCard').hidden=!(p||items.some(i=>isP3K(i.kat))||Object.keys(CATS).some(isP3K));
 }
+$('mtrCons').onchange=applyMode;
 
 /* ---- baca daftar isi dari teks (satu baris = satu barang) ---- */
 function normDate(v){
@@ -1696,13 +1697,76 @@ async function showP3kLog(k){
   $('plKode').textContent=k;$('plBody').innerHTML='<p class="hint">Memuat…</p>';
   if(!$('dlgP3kLog').open)$('dlgP3kLog').showModal();
   try{
-    const rows=(await p3kCall('log',{kode:k})).log||[];
+    const it0=items.find(i=>i.kode===k);
+    const rows=(await (it0&&it0.consumable?stokCall('log',{kode:k}):p3kCall('log',{kode:k}))).log||[];
     const amt=x=>x.tipe==='pakai'?'−'+Math.abs(x.jumlah):(x.jumlah>0?'+':'')+x.jumlah;
     $('plBody').innerHTML=rows.length
       ?`<div class="tw"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Barang</th><th>Jumlah</th><th>Oleh</th><th>Catatan</th><th>Sisa</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(fmtDT(+x.waktu))}</td><td>${esc(LOGT[x.tipe]||x.tipe)}</td><td>${esc(x.item)}</td><td>${esc(amt(x))}</td><td>${esc(x.oleh)}</td><td>${esc(x.cat)}</td><td>${esc(x.sisa)}</td></tr>`).join('')}</tbody></table></div>`
       :'<p class="hint">Belum ada pemakaian tercatat.</p>';
   }catch(err){$('plBody').innerHTML='<p class="err">Gagal memuat: '+esc(err&&err.message||'periksa koneksi')+'</p>'}
 }
+
+/* ================= stok material consumable ================= */
+async function stokCall(action,p){ // action: pakai | tambah | koreksi | log
+  if(API){
+    const r=await api(Object.assign({action:'stok'+action[0].toUpperCase()+action.slice(1)},p));
+    if(r.item){const k=items.findIndex(x=>x.kode===r.item.kode);if(k>=0)items[k]=r.item;else items.push(r.item)}
+    return r;
+  }
+  return localStok(action,p);
+}
+function localStok(action,p){ // mode tanpa database bersama (data di browser)
+  const it=items.find(i=>i.kode===p.kode);if(!it||!it.consumable)throw new Error('Barang ini bukan material consumable');
+  const log=it.log=it.log||[],now=Date.now();
+  const L=(n,t)=>log.push({waktu:now,item:it.nama,jumlah:n,tipe:t,oleh:p.oleh||'',cat:p.cat||'',sisa:it.stok});
+  if(action==='log')return{log:log.slice().reverse().slice(0,200)};
+  const n=parseInt(p.jumlah,10);
+  if(action==='pakai'){
+    if(!(n>0))throw new Error('Isi jumlah yang dipakai');
+    if(n>it.stok)throw new Error('Stok '+it.nama+' hanya '+it.stok+' '+(it.satuan||''));
+    it.stok-=n;L(n,'pakai');
+  }else if(action==='tambah'){
+    if(!(n>0))throw new Error('Isi jumlah yang ditambahkan');
+    it.stok=Math.min(99999,it.stok+n);L(n,'isi ulang');
+  }else if(action==='koreksi'){
+    const s=parseInt(p.stok,10);if(!(s>=0))throw new Error('Isi jumlah stok yang benar');
+    if(s!==it.stok){const b=it.stok;it.stok=s;L(s-b,'koreksi')}
+  }
+  if(log.length>300)log.splice(0,log.length-300);
+  persist();return{item:it};
+}
+let stCur=null,stMode='pakai';
+const ST_T={pakai:['Catat pemakaian','Jumlah dipakai','Simpan pemakaian'],tambah:['Isi ulang stok','Jumlah ditambahkan','Simpan isi ulang'],koreksi:['Koreksi stok','Stok sebenarnya (hasil hitung)','Simpan koreksi']};
+function openStok(k,mode){
+  const it=items.find(i=>i.kode===k);if(!it||!it.consumable)return;
+  stCur=k;stMode=mode;
+  $('stKode').textContent=k;$('stNama').textContent=it.nama+' · stok '+it.stok+' '+(it.satuan||'');
+  $('stTitle').textContent=ST_T[mode][0];$('stJmlLbl').textContent=ST_T[mode][1];$('stOk').textContent=ST_T[mode][2];
+  $('stJml').value=mode==='koreksi'?it.stok:'';$('stJml').min=mode==='koreksi'?0:1;
+  let who='';try{who=localStorage.getItem(LSW)||''}catch(e){}
+  $('stOleh').value=who;$('stCat').value='';$('stErr').textContent='';
+  $('dlgStok').showModal();
+}
+$('fStok').onsubmit=async e=>{
+  e.preventDefault();
+  const it=items.find(i=>i.kode===stCur);if(!it)return;
+  const n=parseInt($('stJml').value,10),oleh=$('stOleh').value.trim(),note=$('stCat').value.trim();
+  if(!(n>=0)||(stMode!=='koreksi'&&n<1)){$('stErr').textContent='Isi jumlah dengan angka yang benar.';return}
+  if(stMode==='pakai'&&oleh.length<2){$('stErr').textContent='Nama pemakai wajib diisi.';$('stOleh').focus();return}
+  const ok=$('stOk'),t0=ok.textContent;ok.disabled=true;ok.textContent='Menyimpan…';
+  try{
+    const p=stMode==='koreksi'?{kode:stCur,stok:n,cat:note}:{kode:stCur,jumlah:n,oleh,cat:note};
+    const saved=(await stokCall(stMode,p)).item||it;
+    if(oleh)try{localStorage.setItem(LSW,oleh)}catch(err){}
+    $('dlgStok').close();render();
+    if($('dlgDetail').open&&dtCur===stCur)showDetail(stCur);
+    const low=saved.stok<=0?' · stok HABIS':(saved.min>0&&saved.stok<saved.min?' · stok menipis':'');
+    toast('Stok '+saved.nama+': '+saved.stok+' '+(saved.satuan||'')+low,saved.stok<=0);
+  }catch(err){
+    $('stErr').textContent=err&&err.message||'Gagal menyimpan. Periksa koneksi.';
+    if(API)refresh().catch(()=>{});
+  }finally{ok.disabled=false;ok.textContent=t0}
+};
 
 /* ================= Toolbox: pinjam / kembalikan banyak barang sekaligus ================= */
 let tbCart=[],tbTab='pinjam';
@@ -1784,7 +1848,7 @@ $('tbTgl').oninput=$('tbRen').oninput=tbDur;
 function tbAdd(kode){ // -> {s:'ok'|'dup'|'busy'|'none'|'p3k', it}
   const it=tbItem(kode);
   if(!it)return{s:'none',kode};
-  if(isP3K(it.kat))return{s:'p3k',it};
+  if(!canLoan(it.kat))return{s:'noloan',it};
   if(it.pinjam)return{s:'busy',it};
   if(tbCart.includes(kode))return{s:'dup',it};
   if(tbCart.length>=60)return{s:'full',it};
@@ -1792,7 +1856,7 @@ function tbAdd(kode){ // -> {s:'ok'|'dup'|'busy'|'none'|'p3k', it}
 }
 function tbFillSel(){
   const q=nz($('tbFind').value);
-  const list=tools().filter(i=>!i.pinjam&&!tbCart.includes(i.kode)&&(!q||[i.kode,i.nama,i.merk,i.tipe,i.sn,i.lokasi].join(' ').toLowerCase().includes(q)))
+  const list=tools().filter(i=>canLoan(i.kat)&&!i.pinjam&&!tbCart.includes(i.kode)&&(!q||[i.kode,i.nama,i.merk,i.tipe,i.sn,i.lokasi].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>String(a.nama).localeCompare(String(b.nama)));
   const g=new Map();list.forEach(i=>{const k=catName(i.kat);if(!g.has(k))g.set(k,[]);g.get(k).push(i)});
   const opt=i=>{
@@ -1819,7 +1883,7 @@ function tbRender(){
 }
 function tbAddMsg(r){
   const m={ok:'Ditambahkan: '+(r.it&&r.it.nama),dup:'Sudah ada di daftar.',busy:(r.it&&r.it.kode)+' sedang dipinjam oleh '+(r.it&&r.it.pinjam&&r.it.pinjam.oleh)+'.',
-    none:'Kode '+r.kode+' tidak terdaftar.',p3k:'Kotak P3K tidak bisa dipinjam.',full:'Maksimal 60 barang per transaksi.'};
+    none:'Kode '+r.kode+' tidak terdaftar.',noloan:'Barang ini ('+(r.it?catName(r.it.kat):'')+') tidak untuk dipinjam.',full:'Maksimal 60 barang per transaksi.'};
   return m[r.s];
 }
 $('tbSel').onchange=()=>{const v=$('tbSel').value;if(!v)return;const r=tbAdd(v);$('tbErr').textContent=r.s==='ok'?'':tbAddMsg(r);tbRender()};
@@ -1827,8 +1891,7 @@ $('tbFind').oninput=tbFillSel;
 $('tbFind').onkeydown=e=>{ // ketik kode / nama lalu Enter -> tambah yang pertama cocok
   if(e.key!=='Enter')return;e.preventDefault();
   const v=$('tbFind').value.trim();if(!v)return;
-  const m=SCAN_RE.exec(v.toUpperCase());
-  let kode=m?m[0]:'';
+  let kode=scanKode(v);
   if(!kode){const opt=$('tbSel').querySelectorAll('option[value]:not([value=""])');if(opt.length)kode=opt[0].value}
   if(!kode){$('tbErr').textContent='Tidak ada alat yang cocok.';return}
   const r=tbAdd(kode);$('tbErr').textContent=r.s==='ok'?'':tbAddMsg(r);
@@ -2347,13 +2410,12 @@ $('xlsx').onclick=async()=>{
     btn.textContent='Mengambil foto…';
     const imgMap=await fotoBytesFor(withF,n=>{btn.textContent='Mengambil foto '+n+'/'+withF.length+'…'});
     btn.textContent='Menyusun Excel…';
-    const headers=['Foto','Kode','Klasifikasi','Nama barang','Merk','Tipe','S/N','Jumlah','Lokasi simpan','Kondisi','PIC','Tgl registrasi','Kalibrasi terakhir','Interval (bln)','Kalibrasi berikutnya','No. sertifikat','Status peminjaman','Keterangan'];
-    const widths=[15,20,14,30,14,14,18,8,16,15,14,13,13,10,13,14,24,32];
+    const headers=['Foto','Kode','Klasifikasi','Jenis barang','Ukuran / detail','Merk','Tipe','S/N','Jumlah','Lokasi simpan','Kondisi','PIC','Tgl registrasi','Kalibrasi terakhir','Interval (bln)','Kalibrasi berikutnya','No. sertifikat','Stok','Status peminjaman','Keterangan'];
+    const widths=[15,20,14,30,22,14,14,18,8,16,15,14,13,13,10,13,14,12,24,32];
     const images=[],rows=list.map((i,n)=>{
       const g=imgMap.get(i.kode);if(g)images.push(Object.assign({row:n},g));
       const p=i.pinjam;
-      return['',i.kode,catName(i.kat),i.nama,i.merk||'',i.tipe||'',i.sn||'',i.qty||'',i.lokasi||'',i.kondisi||'',i.pic||'',i.tgl||'',i.kalLast||'',i.kalInt||'',i.kalNext||'',i.kalNo||'',
-        p?'Dipinjam: '+p.oleh+(p.proyek?' · '+p.proyek:'')+' (sejak '+p.tgl+')':'',i.ket||''];
+      return['',i.kode,catName(i.kat),i.nama,i.ukuran||'',i.merk||'',i.tipe||'',i.sn||'',i.qty||'',i.lokasi||'',i.kondisi||'',i.pic||'',i.tgl||'',i.kalLast||'',i.kalInt||'',i.kalNext||'',i.kalNo||'',i.consumable?i.stok+' '+(i.satuan||''):'',p?'Dipinjam: '+p.oleh+(p.proyek?' · '+p.proyek:'')+' (sejak '+p.tgl+')':'',i.ket||''];
     });
     const bytes=xlsxBuild({headers,rows,images,widths});
     const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -2373,6 +2435,7 @@ const p3kAlerts=()=>{ // isi kotak P3K yang habis / menipis / kedaluwarsa
   items.filter(i=>isP3K(i.kat)).forEach(k=>(k.isi||[]).forEach(x=>{const s=isiState(x);if(s.out||s.low||s.expd||s.soon)out.push({k,x,s})}));
   return out;
 };
+const matAlerts=()=>items.filter(isCons).map(k=>({k,x:{nama:k.nama,stok:k.stok,min:k.min,exp:''}})).map(a=>Object.assign(a,{s:isiState(a.x)})).filter(a=>a.s.out||a.s.low); // material consumable habis / menipis
 const kalDue=()=>tools().filter(i=>['lewat','segera'].includes(kalState(i).k)).sort((a,b)=>String(a.kalNext).localeCompare(String(b.kalNext)));
 function pageSub(p){
   const t=tools(),act=t.filter(i=>i.pinjam).length;
@@ -2413,8 +2476,8 @@ const dBadge=(c,t)=>`<span class="bdg ${c}">${esc(t)}</span>`;
 function dItem(k,title,sub,right){return `<div class="di" data-k="${esc(k)}" tabindex="0"><div class="dm"><b>${esc(title)}</b><small>${esc(sub)}</small></div><div class="dr">${right}</div></div>`}
 const dEmpty=t=>`<div class="lsempty">${t}</div>`;
 function renderDash(){
-  const t=tools(),act=t.filter(i=>i.pinjam),late=act.filter(pinjamLate),due=kalDue(),lewat=due.filter(i=>kalState(i).k==='lewat'),pa=p3kAlerts();
-  $('kTot').textContent=t.length;$('kTotS').textContent=(t.length-act.length)+' tersedia · '+items.filter(i=>isP3K(i.kat)).length+' kotak P3K';
+  const t=tools(),act=t.filter(i=>i.pinjam),late=act.filter(pinjamLate),due=kalDue(),lewat=due.filter(i=>kalState(i).k==='lewat'),pa=p3kAlerts().concat(matAlerts());
+  $('kTot').textContent=t.length;$('kTotS').textContent=t.filter(i=>canLoan(i.kat)&&!i.pinjam).length+' siap dipinjam · '+items.filter(i=>isP3K(i.kat)).length+' kotak P3K';
   $('kPin').textContent=act.length;$('kPinS').textContent=late.length?late.length+' telat kembali':'tidak ada yang telat';
   $('kKal').textContent=due.length;$('kKalS').textContent=lewat.length?lewat.length+' sudah lewat jadwal':(due.length?'jatuh tempo ≤ '+SOON+' hari':'semua aman');
   $('kP3k').textContent=pa.length;$('kP3kS').textContent=pa.length?'habis / menipis / kedaluwarsa':'semua stok aman';
@@ -2490,14 +2553,10 @@ function closeForm(){
 }
 $('addBtn').onclick=()=>{
   if(editing)endEdit(true);
-  const p3kCode=Object.keys(CATS).find(isP3K);
-  if(curPage==='p3k'){
-    if(p3kCode){cat=p3kCode;drawCats();showNext()}
-    else toast('Belum ada klasifikasi P3K. Klik "+ Tambah klasifikasi" di formulir untuk membuatnya.',1);
-  }else if(isP3K(cat)){
-    const first=Object.keys(CATS).find(k=>!isP3K(k));
-    if(first){cat=first;drawCats();showNext()}
-  }
+  if(curPage==='p3k')cat='P3K';
+  else if(curPage==='barang'&&fk)cat=fk;
+  else if(isP3K(cat))cat='TEST';
+  drawCats();showNext();
   openForm();
 };
 $('panelClose').onclick=closeForm;$('panelBack').onclick=closeForm;
@@ -2529,9 +2588,9 @@ try{if(localStorage.getItem('kode-barang-sbcol')==='1')document.body.classList.a
 
 /* ================= init ================= */
 async function init(){
-  loadCustomCats();
   if(typeof qrcode==='undefined')msg('Library QR gagal dimuat (periksa koneksi internet). Label sementara hanya berisi teks.',1);
-  drawFilter();drawCats();loadSize();label(null);render();
+  $('satList').innerHTML=SATUAN.map(x=>`<option value="${x}">`).join('');
+  drawCats();loadSize();label(null);render();
   if(API){
     col=true; // penanda mode database bersama
     $('stat').dataset.lock='1';$('stat').textContent='memuat dari Google Sheets…';

@@ -839,9 +839,9 @@ dialog{overscroll-behavior:contain}
 .fprev{flex:0 0 96px;width:96px;height:96px;border-radius:14px;background:var(--fld);display:grid;place-items:center;overflow:hidden;color:var(--mu)}
 .fprev svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .fprev img{width:100%;height:100%;object-fit:cover}
-.facts{flex:1;min-width:0}
+.fcol{flex:1;min-width:0}
 .fbtns{display:flex;gap:8px;flex-wrap:wrap}
-.facts .hint{margin:8px 0 0}
+.fcol .hint{margin:8px 0 0}
 .thm{width:40px;height:40px;object-fit:cover;border-radius:8px;background:var(--fld);flex:none}
 td.th{display:none}
 td.nm .thm.dk{float:left;margin:0 10px 2px 0}
@@ -1059,3 +1059,19 @@ body.noscroll{overflow:hidden}
 body.sbcol .sbname{display:none}
 .appn{display:block;color:var(--ac);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 @media(max-width:900px){.pgs{display:none}.pgh{font-size:16.5px}}
+
+
+/* ---- tab klasifikasi (daftar barang per klasifikasi) ---- */
+.ctabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0 4px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ctabs::-webkit-scrollbar{display:none}
+.ctab{flex:none;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border:0;border-radius:999px;background:var(--ac2);color:var(--ac);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+.ctab i{font-style:normal;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.ctab.on{background:var(--ac);color:var(--onac)}
+.ctab:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* kolom tabel yang tidak relevan untuk klasifikasi terpilih */
+#tblBarang[data-tab="INVT"] .c-sn,#tblBarang[data-tab="INVT"] .c-kal,#tblBarang[data-tab="INVT"] .c-st,
+#tblBarang[data-tab="TOOL"] .c-kal,
+#tblBarang[data-tab="MTR"] .c-sn,#tblBarang[data-tab="MTR"] .c-kal{display:none!important}
+/* formulir: material consumable */
+.chkl{display:flex;align-items:flex-start;gap:10px;margin:12px 0 4px;color:var(--tx);font-size:13.5px;font-weight:500;cursor:pointer}
+.chkl input{margin-top:3px;flex:none}
