@@ -33,20 +33,86 @@ const persist=()=>localStorage.setItem(LS,JSON.stringify(items));
 
 /* ================= backend Google Sheets (Apps Script) ================= */
 const CFG=window.CONFIG||{};
-const API=(CFG.URL&&CFG.TOKEN&&/^https:\/\/script\.google\.com\//.test(CFG.URL)&&!/GANTI/.test(CFG.TOKEN))?CFG:null;
+const API=(CFG.URL&&/^https:\/\/script\.google\.com\//.test(CFG.URL))?CFG:null;
+/* ---- sesi masuk (backend v3: token pribadi per pengguna) ---- */
+const TOKK='kb-session-token',MEK='kb-session-me';
+const getTok=()=>{if(CFG.TOKEN)return CFG.TOKEN;try{return localStorage.getItem(TOKK)||''}catch(e){return ''}}; // bila TOKEN diisi di config.js: tanpa login
+const setSess=(t,me)=>{try{localStorage.setItem(TOKK,t);if(me)localStorage.setItem(MEK,JSON.stringify(me))}catch(e){}};
+const clearSess=()=>{try{localStorage.removeItem(TOKK);localStorage.removeItem(MEK)}catch(e){}};
+const getMe=()=>{try{return JSON.parse(localStorage.getItem(MEK)||'null')}catch(e){return null}};
+const authErr=m=>{const e=new Error(m||'Silakan masuk dulu');e.auth=true;return e};
+async function rawPost(body){
+  const r=await fetch(API.URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  return r.json();
+}
 async function api(body){ // POST sebagai text/plain agar tidak memicu preflight CORS
-  const r=await fetch(API.URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:API.TOKEN},body))});
-  const j=await r.json();
-  if(!j.ok)throw new Error(j.error||'Permintaan gagal');
+  const j=await rawPost(Object.assign({token:getTok()},body));
+  if(!j.ok){
+    if(j.auth){if(!CFG.TOKEN){clearSess();showLogin()}throw authErr(j.error)}
+    throw new Error(j.error||'Permintaan gagal');
+  }
   return j;
 }
 async function refresh(){
-  const r=await fetch(API.URL+'?action=list&token='+encodeURIComponent(API.TOKEN)),j=await r.json();
-  if(!j.ok)throw new Error(j.error||'Gagal memuat');
+  if(!getTok())throw authErr();
+  const r=await fetch(API.URL+'?action=list&token='+encodeURIComponent(getTok())),j=await r.json();
+  if(!j.ok){if(j.auth){clearSess();throw authErr(j.error)}throw new Error(j.error||'Gagal memuat')}
+  if(j.me)setSess(getTok(),j.me);
   items=j.items||[];
   delete $('stat').dataset.lock;
   if(lastItem)lastItem=items.find(i=>i.kode===lastItem.kode)||null;
   render();drawCats();
+}
+let loginP=null;
+function showLogin(){ // layar Masuk / Daftar; selesai (resolve) setelah berhasil masuk
+  if(loginP)return loginP;
+  loginP=new Promise(res=>{
+    const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,20,40,.62);font-family:var(--sans)';
+    const fld='width:100%;padding:10px 12px;margin:4px 0 10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit;box-sizing:border-box';
+    d.innerHTML=`<div style="width:100%;max-width:380px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px;padding:22px;box-shadow:var(--sh)">
+      <h2 style="margin:0 0 2px;font-size:20px">Registrasi Kode Barang</h2>
+      <p id="lgSub" style="margin:0 0 14px;color:var(--mu);font-size:13px">Masuk untuk melanjutkan</p>
+      <div style="display:flex;gap:6px;margin-bottom:12px">
+        <button type="button" id="lgTabIn" style="flex:1;padding:8px;border-radius:9px;border:1px solid var(--ac);background:var(--ac);color:var(--onac);font:inherit;cursor:pointer">Masuk</button>
+        <button type="button" id="lgTabUp" style="flex:1;padding:8px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer">Daftar</button>
+      </div>
+      <div id="lgUp" hidden><label style="font-size:12px;color:var(--mu)">Nama lengkap</label><input id="lgNama" style="${fld}" autocomplete="name">
+        <label style="font-size:12px;color:var(--mu)">Divisi</label><input id="lgDiv" style="${fld}"></div>
+      <label style="font-size:12px;color:var(--mu)">Email</label><input id="lgEmail" type="email" style="${fld}" autocomplete="username">
+      <label style="font-size:12px;color:var(--mu)">Password</label><input id="lgPw" type="password" style="${fld}" autocomplete="current-password">
+      <p id="lgErr" style="color:var(--er);font-size:13px;min-height:18px;margin:0 0 8px"></p>
+      <button type="button" id="lgGo" style="width:100%;padding:11px;border-radius:10px;border:0;background:var(--ac);color:var(--onac);font:inherit;font-weight:600;cursor:pointer">Masuk</button></div>`;
+    document.body.appendChild(d);
+    const q=id=>d.querySelector('#'+id);let up=false;
+    const mode=u=>{up=u;q('lgUp').hidden=!u;q('lgGo').textContent=u?'Daftar':'Masuk';q('lgErr').textContent='';
+      q('lgTabIn').style.cssText+=u?';background:var(--card);color:var(--tx);border-color:var(--bd)':';background:var(--ac);color:var(--onac);border-color:var(--ac)';
+      q('lgTabUp').style.cssText+=u?';background:var(--ac);color:var(--onac);border-color:var(--ac)':';background:var(--card);color:var(--tx);border-color:var(--bd)';
+      q('lgPw').autocomplete=u?'new-password':'current-password'};
+    q('lgTabIn').onclick=()=>mode(false);q('lgTabUp').onclick=()=>mode(true);
+    const go=async()=>{
+      const b=q('lgGo');q('lgErr').textContent='';b.disabled=true;
+      try{
+        const body={action:up?'register':'login',email:q('lgEmail').value.trim(),password:q('lgPw').value};
+        if(up){body.nama=q('lgNama').value.trim();body.divisi=q('lgDiv').value.trim()}
+        const j=await rawPost(body);
+        if(!j.ok)throw new Error(j.error||'Gagal masuk');
+        setSess(j.token,j.me);d.remove();loginP=null;addUserBox();res(j.me);
+        if(loaded)refresh().catch(()=>{});
+      }catch(e){q('lgErr').textContent=(e&&e.message)||'Gagal masuk (periksa koneksi)';b.disabled=false}
+    };
+    q('lgGo').onclick=go;
+    d.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    setTimeout(()=>q('lgEmail').focus(),50);
+  });
+  return loginP;
+}
+function addUserBox(){ // nama pengguna + tombol Keluar di sidebar
+  const me=getMe(),foot=document.querySelector('.sbfoot');if(!foot||!me)return;
+  let b=document.getElementById('userBox');
+  if(!b){b=document.createElement('div');b.id='userBox';b.style.cssText='padding:8px 12px;font-size:12px;color:var(--mu);line-height:1.4';foot.prepend(b)}
+  b.innerHTML=`<b style="color:var(--tx)">${esc(me.nama||me.email)}</b><br>${esc(me.peran==='pic'?'PIC':'Karyawan')} · <a href="#" id="outBtn" style="color:var(--ac)">Keluar</a>`;
+  b.querySelector('#outBtn').onclick=e=>{e.preventDefault();clearSess();location.reload()};
 }
 const catName=k=>CATS[k]?.n||k;
 const P3K_KAT='P3K'; // kode klasifikasi P3K (klasifikasi apa pun yang namanya memuat "P3K" juga dikenali)
@@ -1252,7 +1318,6 @@ $('csvIn').onchange=async e=>{
     nc.forEach(k=>{CATS[k]={n:newCats[k],custom:true}});
     if(nc.length)drawCats();
     if(API){
-      for(const k of nc)await api({action:'saveCat',kode:k,nama:newCats[k]});
       const rr=await api({action:'bulk',items:fresh.map(it=>autoGen.has(it.kode)?Object.assign({},it,{kode:''}):it)});
       await refresh();
       const sk=(rr.skipped||0)+skip;
@@ -2594,8 +2659,18 @@ async function init(){
   if(API){
     col=true; // penanda mode database bersama
     $('stat').dataset.lock='1';$('stat').textContent='memuat dari Google Sheets…';
-    try{await refresh()}
-    catch(e){$('stat').textContent='gagal memuat: '+(e&&e.message||'periksa URL/token di config.js')}
+    try{
+      if(CFG.TOKEN){await refresh()}   // mode tanpa login (token statis di config.js)
+      else{
+        if(!getTok())await showLogin();
+        try{await refresh()}catch(e){if(e&&e.auth){await showLogin();await refresh()}else throw e}
+        addUserBox();
+      }
+    }catch(e){
+      const m=(e&&e.message)||'periksa koneksi / URL di config.js';
+      $('stat').textContent='gagal memuat: '+m;
+      msg('Gagal memuat data: '+m+(e&&e.auth?' — token di config.js tidak cocok dengan LEGACY_TOKEN di Code.gs, atau Code.gs belum di-deploy New version.':''),1);
+    }
     loaded=true;openFromHash();
     setInterval(()=>{if(!document.hidden)refresh().catch(()=>{})},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().catch(()=>{})});
