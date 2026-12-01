@@ -508,8 +508,8 @@ header p{margin-top:8px}
  body{background:#fff}
  body>*:not(#printArea){display:none!important}
  #printArea{display:block}
- #printArea .sheet{display:grid;grid-template-columns:repeat(var(--cols,2),var(--lw,75mm));gap:var(--gy,1mm) var(--gx,5mm);justify-content:center;break-after:page}
- #printArea .sheet:last-child{break-after:auto}
+ #printArea .lblsheet{display:grid;grid-template-columns:repeat(var(--cols,2),var(--lw,75mm));gap:var(--gy,1mm) var(--gx,5mm);justify-content:center;break-after:page}
+ #printArea .lblsheet:last-child{break-after:auto}
  #printArea .lbl{width:var(--lw,75mm);height:calc(var(--lh,45mm) - .2mm);border:.3mm solid #000;overflow:hidden;break-inside:avoid;box-shadow:none}
  #printArea .lbl.t-rusak,#printArea .lbl.t-kal,#printArea .lbl.t-perb{border:.7mm solid var(--tc)}
 }

@@ -296,7 +296,7 @@ function printBatch(list){ // list: [{it, n}]
   const pa=$('printArea');pa.innerHTML='';
   let sheet=null,count=0;
   list.forEach(({it,n})=>{for(let i=0;i<n;i++){
-    if(count%PER_SHEET===0){sheet=document.createElement('div');sheet.className='sheet';pa.appendChild(sheet)}
+    if(count%PER_SHEET===0){sheet=document.createElement('div');sheet.className='lblsheet';pa.appendChild(sheet)}
     const d=document.createElement('div');d.className='lbl'+(lblTone(it)?' t-'+lblTone(it):'');d.innerHTML=labelHTML(it);sheet.appendChild(d);drawCode(d,it);count++;
   }});
   doPrint();
