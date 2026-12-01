@@ -580,8 +580,20 @@ $('pjTgl').oninput=$('pjRen').oninput=pjDur;
 const SCAN_RE=/\d{4,}\/[A-Z0-9]{2,4}-EEI\/[IVX]{1,4}\/\d{4}|[A-Z0-9]{2,6}-[A-Z0-9]{2,4}-\d{2}-\d{3,}/;
 function scanKode(text){ // teks QR / ketikan -> kode barang (kode lama otomatis dipetakan ke kode baru)
   let t=String(text||'');try{t=decodeURIComponent(t)}catch(e){}
-  const m=SCAN_RE.exec(t.toUpperCase());if(!m)return '';
+  const up=t.toUpperCase().trim(),m=SCAN_RE.exec(up);
+  if(!m)return shortKode(up);
   const it=findItem(m[0]);return it?it.kode:m[0];
+}
+// ketikan singkat: "0001/TEST", "TEST 1", "TEST-0001", "0001 TOOL", "1/test/2026" -> kode lengkap (bila ada beberapa tahun, pakai yang terbaru)
+function shortKode(up){
+  let n,k,y;
+  let m=/^(\d{1,4})\s*[\/\-\s]\s*([A-Z0-9]{2,4})(?:-EEI)?(?:[\/\s-]+(?:[IVX]{1,4}))?(?:[\/\s-]+(\d{4}))?$/.exec(up);
+  if(m){n=+m[1];k=m[2];y=m[3]}
+  else if((m=/^([A-Z]{2,4})(?:-EEI)?\s*[\/\-\s]?\s*(\d{1,4})$/.exec(up))){k=m[1];n=+m[2]}
+  else return '';
+  const c=items.filter(i=>i.kat===k&&(parseInt(i.kode,10)===n)&&(!y||i.kode.endsWith('/'+y)))
+    .sort((a,b)=>b.kode.slice(-4).localeCompare(a.kode.slice(-4)));
+  return c.length?c[0].kode:'';
 }
 let scanStream=null,scanTimer=0,scanBusy=false,scanDet=null,scanTrack=null,torchOn=false,scanBadAt=0,scanMode='detail',scanLastKode='',scanLastAt=0;
 const scCv=document.createElement('canvas'),scCx=scCv.getContext('2d',{willReadFrequently:true});
