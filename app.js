@@ -643,12 +643,15 @@ function handleScan(text){
 let scanN=0;
 // jsQR: frame penuh (maks 960 px) dan potongan tengah (QR lebih besar) bergantian
 function jsqrFrame(v){
-  const vw=v.videoWidth,vh=v.videoHeight;
-  let sx=0,sy=0,sw=vw,sh=vh,tw=Math.min(960,vw);
-  if(++scanN%2===0){const q=Math.round(Math.min(vw,vh)*.7);sx=Math.round((vw-q)/2);sy=Math.round((vh-q)/2);sw=sh=q;tw=Math.min(720,q)}
+  // tiga tampilan bergantian: frame penuh, potongan tengah 70%, potongan tengah 45% (QR kecil/padat jadi lebih besar di piksel)
+  const vw=v.videoWidth,vh=v.videoHeight,m=Math.min(vw,vh),step=scanN++%3;
+  let sx=0,sy=0,sw=vw,sh=vh,tw=Math.min(1280,vw);
+  if(step>0){const q=Math.round(m*(step===1?.7:.45));sx=Math.round((vw-q)/2);sy=Math.round((vh-q)/2);sw=sh=q;tw=Math.min(step===1?1000:800,q)}
   const th=Math.round(tw*sh/sw);
   scCv.width=tw;scCv.height=th;scCx.drawImage(v,sx,sy,sw,sh,0,0,tw,th);
-  const r=jsQR(scCx.getImageData(0,0,tw,th).data,tw,th,{inversionAttempts:'dontInvert'});
+  const d=scCx.getImageData(0,0,tw,th).data;
+  let r=jsQR(d,tw,th,{inversionAttempts:'dontInvert'});
+  if(!r&&step===0)r=jsQR(d,tw,th,{inversionAttempts:'onlyInvert'}); // label gelap / layar
   return r?r.data:'';
 }
 function prepScan(){
@@ -673,7 +676,7 @@ async function scanTick(){
     }catch(e){}
     scanBusy=false;
   }
-  scanTimer=setTimeout(scanTick,120);
+  scanTimer=setTimeout(scanTick,90);
 }
 async function openScan(mode){
   scanMode=mode==='opname'||mode==='cart'?mode:'detail';scanLastKode='';
@@ -687,7 +690,7 @@ async function openScan(mode){
     $('scErr').textContent='Kamera tidak tersedia di browser ini. Jika dibuka lewat WhatsApp/Instagram, buka tautannya di Safari atau Chrome. Atau pakai tombol Foto QR / ketik kode manual.';return;
   }
   try{
-    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
   }catch(e){
     const n=e&&e.name;
     $('scErr').textContent=n==='NotAllowedError'||n==='SecurityError'
