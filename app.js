@@ -45,7 +45,10 @@ async function rawPost(body){
   const r=await fetch(API.URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return r.json();
 }
+const PIC_ONLY=['create','update','delete','bulk','p3kUse','p3kAdd','p3kEdit','p3kDel','stokPakai','stokTambah','stokKoreksi','pinjamBatch','kembaliBatch','fotoSet','fotoDel','reqDecide','reqDeliver'];
 async function api(body){ // POST sebagai text/plain agar tidak memicu preflight CORS
+  const me0=getMe();
+  if(me0&&me0.peran!=='pic'&&PIC_ONLY.includes(body.action))throw new Error('Fitur ini khusus PIC (akun Anda hanya bisa melihat data)');
   const j=await rawPost(Object.assign({token:getTok()},body));
   if(!j.ok){
     if(j.auth){if(!CFG.TOKEN){clearSess();showLogin()}throw authErr(j.error)}
@@ -57,7 +60,7 @@ async function refresh(){
   if(!getTok())throw authErr();
   const r=await fetch(API.URL+'?action=list&token='+encodeURIComponent(getTok())),j=await r.json();
   if(!j.ok){if(j.auth){clearSess();throw authErr(j.error)}throw new Error(j.error||'Gagal memuat')}
-  if(j.me)setSess(getTok(),j.me);
+  if(j.me){setSess(getTok(),j.me);addUserBox()}
   items=j.items||[];
   delete $('stat').dataset.lock;
   if(lastItem)lastItem=items.find(i=>i.kode===lastItem.kode)||null;

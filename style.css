@@ -1075,3 +1075,32 @@ body.sbcol .sbname{display:none}
 /* formulir: material consumable */
 .chkl{display:flex;align-items:flex-start;gap:10px;margin:12px 0 4px;color:var(--tx);font-size:13.5px;font-weight:500;cursor:pointer}
 .chkl input{margin-top:3px;flex:none}
+
+
+/* ===== akun Karyawan: hanya melihat data (tidak bisa tambah / ubah / hapus / pinjamkan) ===== */
+body[data-role="karyawan"] #addBtn,
+body[data-role="karyawan"] #bulkPinjam,
+body[data-role="karyawan"] #csvImp,
+body[data-role="karyawan"] #tbBtn,
+body[data-role="karyawan"] #pjGoPinjam,
+body[data-role="karyawan"] .aksi [data-e],
+body[data-role="karyawan"] .aksi [data-b],
+body[data-role="karyawan"] .aksi [data-s],
+body[data-role="karyawan"] .aksi [data-d],
+body[data-role="karyawan"] .aksi [data-k],
+body[data-role="karyawan"] #dtActs [data-act="edit"],
+body[data-role="karyawan"] #dtActs [data-act="pinjam"],
+body[data-role="karyawan"] #dtActs [data-act="kembali"],
+body[data-role="karyawan"] #dtActs [data-act="stokpakai"],
+body[data-role="karyawan"] #dtActs [data-act="stokisi"],
+body[data-role="karyawan"] #dtActs [data-act="stokkoreksi"],
+body[data-role="karyawan"] #dtActs [data-act="foto"],
+body[data-role="karyawan"] #dtActs [data-act="fotodel"],
+body[data-role="karyawan"] #dtActs [data-act="p3kadd"],
+body[data-role="karyawan"] .kact [data-pk="add"],
+body[data-role="karyawan"] .kact [data-pk="edit"],
+body[data-role="karyawan"] .kact [data-pk="del"],
+body[data-role="karyawan"] .p3kuse .ia,
+body[data-role="karyawan"] .p3kuse .row,
+body[data-role="karyawan"] .p3kuse .p3kgo,
+body[data-role="karyawan"] .p3kuse > .sub{display:none!important}
