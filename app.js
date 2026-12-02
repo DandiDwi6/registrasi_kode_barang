@@ -45,7 +45,7 @@ async function rawPost(body){
   const r=await fetch(API.URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return r.json();
 }
-const PIC_ONLY=['create','update','delete','bulk','p3kUse','p3kAdd','p3kEdit','p3kDel','stokPakai','stokTambah','stokKoreksi','pinjamBatch','kembaliBatch','fotoSet','fotoDel','reqDecide','reqDeliver'];
+const PIC_ONLY=['userList','userSet','create','update','delete','bulk','p3kUse','p3kAdd','p3kEdit','p3kDel','stokPakai','stokTambah','stokKoreksi','pinjamBatch','kembaliBatch','fotoSet','fotoDel','reqDecide','reqDeliver'];
 async function api(body){ // POST sebagai text/plain agar tidak memicu preflight CORS
   const me0=getMe();
   if(me0&&me0.peran!=='pic'&&PIC_ONLY.includes(body.action))throw new Error('Fitur ini khusus PIC (akun Anda hanya bisa melihat data)');
@@ -110,14 +110,105 @@ function showLogin(){ // layar Masuk / Daftar; selesai (resolve) setelah berhasi
   });
   return loginP;
 }
-function addUserBox(){ // nama pengguna + tombol Keluar di sidebar
-  const me=getMe(),foot=document.querySelector('.sbfoot');if(!foot||!me)return;
-  let b=document.getElementById('userBox');
-  if(!b){b=document.createElement('div');b.id='userBox';b.style.cssText='padding:8px 12px;font-size:12px;color:var(--mu);line-height:1.4';foot.prepend(b)}
+const initials=n=>(String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')||'?').toUpperCase();
+const roleName=r=>r==='pic'?'PIC':'Karyawan';
+function modal(html,w){
+  const d=document.createElement('div');d.className='pfov';
+  d.innerHTML=`<div class="pfbox" style="max-width:${w||380}px">${html}</div>`;
+  d.addEventListener('mousedown',e=>{if(e.target===d)d.remove()});
+  document.body.appendChild(d);return d;
+}
+function addUserBox(){ // kartu profil di sidebar + menu Pengguna (khusus PIC)
+  const me=getMe();if(!me)return;
   document.body.dataset.role=me.peran||'karyawan';
-  b.innerHTML=`<b style="color:var(--tx)">${esc(me.nama||me.email)}</b><br>${esc(me.peran==='pic'?'PIC':'Karyawan')} · <a href="#" id="pwBtn" style="color:var(--ac)">Ganti password</a> · <a href="#" id="outBtn" style="color:var(--ac)">Keluar</a>`;
-  b.querySelector('#outBtn').onclick=e=>{e.preventDefault();clearSess();location.reload()};
-  b.querySelector('#pwBtn').onclick=e=>{e.preventDefault();pwDialog()};
+  const foot=document.querySelector('.sbfoot');
+  if(foot){
+    let b=document.getElementById('userBox');
+    if(!b){b=document.createElement('div');b.id='userBox';foot.prepend(b)}
+    b.innerHTML=`<button type="button" class="pfcard" id="pfCard" title="Akun saya"><span class="avt">${esc(initials(me.nama||me.email))}</span><span class="pft"><b>${esc(me.nama||me.email)}</b><small>${roleName(me.peran)}</small></span></button>`;
+    b.querySelector('#pfCard').onclick=profileDialog;
+  }
+  setupUserNav(me);
+}
+const ICO_USERS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.8c1.8.7 3 2.4 3 5.2"/></svg>';
+function setupUserNav(me){
+  const pic=me.peran==='pic',nav=$('sbNav'),sheet=$('moreSheet');
+  if(pic&&!document.getElementById('navUser')){
+    const b=document.createElement('button');b.type='button';b.className='nv';b.id='navUser';b.dataset.go='user';b.title='Pengguna';
+    b.innerHTML=ICO_USERS+'<span class="t">Pengguna</span>';
+    const lbl=nav.querySelector('[data-go="label"]');(lbl?lbl.after(b):nav.appendChild(b));
+  }
+  if(!pic){const x=document.getElementById('navUser');if(x)x.remove();const y=document.getElementById('moreUser');if(y)y.remove()}
+  if(sheet&&!document.getElementById('moreProfile')){
+    const th=sheet.querySelector('[data-do="theme"]');
+    const p=document.createElement('button');p.type='button';p.className='nv';p.id='moreProfile';
+    p.innerHTML=ICO_USERS+'<span class="t">Akun saya</span>';p.onclick=()=>{closeMore();profileDialog()};
+    th?th.before(p):sheet.appendChild(p);
+  }
+  if(pic&&sheet&&!document.getElementById('moreUser')){
+    const u=document.createElement('button');u.type='button';u.className='nv';u.id='moreUser';u.dataset.go='user';
+    u.innerHTML=ICO_USERS+'<span class="t">Pengguna</span>';
+    const pf=document.getElementById('moreProfile');pf?pf.before(u):sheet.appendChild(u);
+  }
+  if(pic&&!document.getElementById('pg-user')){
+    const lab=document.getElementById('pg-label');
+    const sec=document.createElement('section');sec.className='page';sec.id='pg-user';sec.hidden=true;
+    sec.innerHTML=`<div class="card"><h2>Pengguna</h2>
+      <p class="hint" style="margin:0 0 12px;color:var(--mu);font-size:13px">Karyawan mendaftar sendiri lewat tab Daftar dan otomatis berperan Karyawan (hanya bisa melihat). Ubah menjadi PIC di sini untuk memberi akses penuh. Akun sendiri tidak bisa diubah.</p>
+      <div class="uchips" id="uChips"></div>
+      <input id="uQ" class="uq" placeholder="Cari nama / email / divisi" autocomplete="off">
+      <div id="uList" class="ulist"><p class="hint">Memuat…</p></div></div>`;
+    lab?lab.after(sec):document.querySelector('.page').after(sec);
+    sec.querySelector('#uQ').oninput=drawUsers;
+  }
+}
+let userRows=[];
+function fmtTs(ts){return ts?new Date(ts).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'belum pernah'}
+async function renderUsers(){
+  const box=$('uList');if(!box)return;
+  try{const r=await api({action:'userList'});userRows=r.users||[];drawUsers()}
+  catch(e){box.innerHTML=`<p class="hint" style="color:var(--er)">${esc(e.message||'Gagal memuat pengguna')}</p>`}
+}
+function drawUsers(){
+  const me=getMe()||{},q=($('uQ').value||'').trim().toLowerCase(),box=$('uList');
+  const n=(f)=>userRows.filter(f).length;
+  $('uChips').innerHTML=`<span class="uch">Total ${userRows.length}</span><span class="uch">PIC ${n(u=>u.peran==='pic')}</span><span class="uch">Karyawan ${n(u=>u.peran!=='pic')}</span><span class="uch">Nonaktif ${n(u=>!u.aktif)}</span>`;
+  const list=userRows.filter(u=>!q||[u.nama,u.email,u.divisi].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(b.peran==='pic')-(a.peran==='pic')||String(a.nama).localeCompare(String(b.nama)));
+  box.innerHTML=list.length?list.map(u=>{
+    const self=u.email===me.email;
+    return `<div class="urow${u.aktif?'':' off'}" data-e="${esc(u.email)}"><span class="avt">${esc(initials(u.nama||u.email))}</span>
+      <div class="uin"><b>${esc(u.nama||u.email)}</b>${self?' <span class="rolebadge you">Anda</span>':''}<small>${esc(u.email)}${u.divisi?' · '+esc(u.divisi):''}</small><small>Login terakhir: ${esc(fmtTs(u.login))}${u.punyaPw?'':' · password direset'}</small></div>
+      <select class="urole" ${self?'disabled':''} aria-label="Peran"><option value="karyawan"${u.peran!=='pic'?' selected':''}>Karyawan</option><option value="pic"${u.peran==='pic'?' selected':''}>PIC</option></select>
+      <label class="usw"><input type="checkbox" class="uakt" ${u.aktif?'checked':''} ${self?'disabled':''}> Aktif</label></div>`;
+  }).join(''):'<p class="hint">Tidak ada pengguna yang cocok.</p>';
+}
+document.addEventListener('change',async e=>{
+  const row=e.target.closest&&e.target.closest('.urow');if(!row)return;
+  const email=row.dataset.e,u=userRows.find(x=>x.email===email);if(!u)return;
+  let body,ask;
+  if(e.target.classList.contains('urole')){
+    const p=e.target.value;body={peran:p};
+    ask=p==='pic'?`Jadikan ${u.nama||email} sebagai PIC? PIC bisa menambah, mengubah, menghapus, dan meminjamkan barang.`:`Ubah ${u.nama||email} menjadi Karyawan? Akun ini hanya bisa melihat data.`;
+  }else if(e.target.classList.contains('uakt')){
+    const on=e.target.checked;body={aktif:on};
+    ask=on?`Aktifkan kembali akun ${u.nama||email}?`:`Nonaktifkan akun ${u.nama||email}? Yang bersangkutan tidak bisa masuk lagi.`;
+  }else return;
+  if(!confirm(ask)){drawUsers();return}
+  try{const r=await api(Object.assign({action:'userSet',email},body));Object.assign(u,r.user||{});toast('Tersimpan');drawUsers()}
+  catch(err){toast(err.message||'Gagal menyimpan',1);renderUsers()}
+});
+function profileDialog(){
+  const me=getMe();if(!me)return;
+  const d=modal(`<div class="pfhead"><span class="avt lg">${esc(initials(me.nama||me.email))}</span><div><b>${esc(me.nama||me.email)}</b><small>${esc(me.email)}</small></div></div>
+    <dl class="pfdl"><dt>Peran</dt><dd><span class="rolebadge ${me.peran==='pic'?'pic':''}">${roleName(me.peran)}</span></dd>
+    <dt>Divisi</dt><dd>${esc(me.divisi||'-')}</dd>
+    <dt>Akses</dt><dd>${me.peran==='pic'?'Penuh (tambah, ubah, hapus, pinjam)':'Hanya melihat data'}</dd></dl>
+    <div class="pfact"><button type="button" class="btn sec" id="pfPw">Ganti password</button><button type="button" class="btn dg" id="pfOut">Keluar</button></div>
+    <button type="button" class="btn sec" id="pfX" style="width:100%;margin-top:8px">Tutup</button>`);
+  d.querySelector('#pfX').onclick=()=>d.remove();
+  d.querySelector('#pfPw').onclick=()=>{d.remove();pwDialog()};
+  d.querySelector('#pfOut').onclick=()=>{clearSess();location.reload()};
 }
 function pwDialog(){ // ganti password sendiri
   const d=document.createElement('div');
@@ -2547,6 +2638,7 @@ $('xlsx').onclick=async()=>{
 
 /* ================= Aplikasi: sidebar, halaman, dashboard, panel form ================= */
 const PAGES={dash:'Dashboard',barang:'Barang',pinjam:'Peminjaman',kal:'Kalibrasi',p3k:'Kotak P3K',label:'Label cetak'};
+PAGES.user='Pengguna';
 let curPage='dash',saveKeep=false;
 const p3kAlerts=()=>{ // isi kotak P3K yang habis / menipis / kedaluwarsa
   const out=[];
@@ -2563,21 +2655,25 @@ function pageSub(p){
   if(p==='kal')return kalDue().length+' perlu perhatian';
   if(p==='p3k')return items.filter(i=>isP3K(i.kat)).length+' kotak';
   if(p==='label')return lastItem?lastItem.kode:'Pilih barang untuk melihat label';
+  if(p==='user')return 'Kelola akun & peran';
   return '';
 }
 function go(p,keep){
   if(!PAGES[p])p='dash';
+  {const m0=getMe();if(p==='user'&&!(m0&&m0.peran==='pic'))p='dash'}
   curPage=p;
   document.querySelectorAll('.page').forEach(el=>{el.hidden=el.id!=='pg-'+p});
   document.querySelectorAll('.nv[data-go],#bnav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===p));
   $('moreBtn').classList.toggle('on',p==='p3k'||p==='label');
   $('pgTitle').textContent=PAGES[p];$('pgSub').textContent=pageSub(p);
   $('addTxt').textContent=p==='p3k'?'Tambah kotak P3K':'Tambah barang';
+  $('addBtn').style.visibility=p==='user'?'hidden':'';
   try{localStorage.setItem('kode-barang-page',p)}catch(e){}
   closeMore();
   if(!keep)window.scrollTo(0,0);
   if(p==='dash')renderDash();
   if(p==='kal')renderKal();
+  if(p==='user')renderUsers();
   if(p==='label'){label(lastItem||null);fitLabel()}
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&g.dataset.go)go(g.dataset.go)});

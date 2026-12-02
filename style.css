@@ -1104,3 +1104,46 @@ body[data-role="karyawan"] .p3kuse .ia,
 body[data-role="karyawan"] .p3kuse .row,
 body[data-role="karyawan"] .p3kuse .p3kgo,
 body[data-role="karyawan"] .p3kuse > .sub{display:none!important}
+
+/* ===== sembunyikan fitur yang tidak dipakai Karyawan ===== */
+body[data-role="karyawan"] #opBtn,
+body[data-role="karyawan"] [data-do="op"],
+body[data-role="karyawan"] [data-do="tb"],
+body[data-role="karyawan"] #p3kNew,
+body[data-role="karyawan"] .cardact:has(> #p3kNew),
+body[data-role="karyawan"] :has(> #pjGoKembali){display:none!important}
+
+/* ===== profil, dialog, dan halaman Pengguna ===== */
+.avt{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--ac),#4aa3ff);color:var(--onac);font-weight:700;font-size:14px;letter-spacing:.02em}
+.avt.lg{width:56px;height:56px;font-size:20px}
+.pfcard{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 6px;padding:10px;border:1px solid var(--bd);border-radius:14px;background:var(--fld);color:var(--tx);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.pfcard:hover{background:var(--hov)}
+.pfcard .pft{display:flex;flex-direction:column;min-width:0}
+.pfcard .pft b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfcard .pft small{font-size:11.5px;color:var(--mu)}
+body.sbcol .pfcard{justify-content:center;padding:8px 0}
+body.sbcol .pfcard .pft{display:none}
+.rolebadge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;background:var(--ac2);color:var(--ac)}
+.rolebadge.pic{background:var(--okb);color:var(--ok)}
+.rolebadge.you{background:var(--wrb);color:var(--wr)}
+.pfov{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,20,40,.62);font-family:var(--sans)}
+.pfbox{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:18px;padding:22px;box-shadow:var(--sh)}
+.pfhead{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.pfhead div{display:flex;flex-direction:column;min-width:0}
+.pfhead b{font-size:17px}
+.pfhead small{color:var(--mu);overflow-wrap:anywhere}
+.pfdl{display:grid;grid-template-columns:80px 1fr;gap:8px 12px;margin:0 0 16px;padding:14px;border-radius:12px;background:var(--fld)}
+.pfdl dt{color:var(--mu);font-size:12px;padding-top:2px}
+.pfdl dd{margin:0}
+.pfact{display:flex;gap:8px}.pfact .btn{flex:1}
+.uchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.uch{padding:4px 11px;border-radius:999px;background:var(--ac2);color:var(--ac);font-size:12px;font-weight:600}
+.uq{width:100%;padding:10px 12px;margin-bottom:10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit}
+.ulist{display:grid;gap:8px}
+.urow{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
+.urow.off{opacity:.55}
+.urow .uin{flex:1;min-width:0;display:flex;flex-direction:column}
+.urow .uin small{color:var(--mu);font-size:12px;overflow-wrap:anywhere}
+.urow .urole{padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit}
+.urow .usw{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+@media(max-width:640px){.urow{flex-wrap:wrap}.urow .uin{flex-basis:calc(100% - 60px)}}
