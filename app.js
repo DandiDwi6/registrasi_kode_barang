@@ -45,7 +45,7 @@ async function rawPost(body){
   const r=await fetch(API.URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return r.json();
 }
-const PIC_ONLY=['userList','userSet','create','update','delete','bulk','p3kUse','p3kAdd','p3kEdit','p3kDel','stokPakai','stokTambah','stokKoreksi','pinjamBatch','kembaliBatch','fotoSet','fotoDel','reqDecide','reqDeliver'];
+const PIC_ONLY=['reqProcess','userList','userSet','create','update','delete','bulk','p3kUse','p3kAdd','p3kEdit','p3kDel','stokPakai','stokTambah','stokKoreksi','pinjamBatch','kembaliBatch','fotoSet','fotoDel','reqDecide','reqDeliver'];
 async function api(body){ // POST sebagai text/plain agar tidak memicu preflight CORS
   const me0=getMe();
   if(me0&&me0.peran!=='pic'&&PIC_ONLY.includes(body.action))throw new Error('Fitur ini khusus PIC (akun Anda hanya bisa melihat data)');
@@ -2641,13 +2641,12 @@ $('xlsx').onclick=async()=>{
 /* ===== permintaan pinjam, notifikasi (lonceng), dan pengumuman di dashboard ===== */
 let reqs=[],notifs={list:[],baru:0},resv={locked:{},reserved:{}},reqTab='',prevNew=-1;
 const isoToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const ST_REQ={diajukan:['Menunggu keputusan','wr'],disetujui:['Disetujui · siap diserahkan','ok'],ditolak:['Ditolak','er'],diserahkan:['Sudah diserahkan · perlu checking','wr'],selesai:['Selesai','ok'],dibatalkan:['Dibatalkan','mu']};
-const ST_ITEM={menunggu:['Menunggu','wr'],disetujui:['Disetujui','ok'],ditolak:['Ditolak','er'],diserahkan:['Diserahkan','wr'],diterima:['Diterima','ok'],batal:['Batal','mu']};
+const ST_REQ={diajukan:['Menunggu keputusan','wr'],disetujui:['Disetujui · siap diserahkan','ok'],ditolak:['Ditolak','er'],diserahkan:['Sudah diserahkan · perlu checking','wr'],selesai:['Disetujui & diserahkan','ok'],dibatalkan:['Dibatalkan','mu']};
+const ST_ITEM={menunggu:['Menunggu','wr'],disetujui:['Disetujui','ok'],ditolak:['Ditolak','er'],diserahkan:['Diserahkan','wr'],diterima:['Diserahkan','ok'],batal:['Batal','mu']};
 const stb=(m,k)=>{const x=m[k]||[k,'mu'];return `<span class="stb ${x[1]}">${esc(x[0])}</span>`};
 const isPic=()=>(getMe()||{}).peran==='pic';
 const ago=ts=>{const h=Math.floor((Date.now()-ts)/36e5);return h<1?'baru saja':h<48?h+' jam lalu':Math.floor(h/24)+' hari lalu'};
-const tabOf=r=>isPic()?(r.status==='diajukan'||r.status==='disetujui'?'act':r.status==='diserahkan'?'run':'done')
-  :(r.status==='diserahkan'?'act':(r.status==='diajukan'||r.status==='disetujui')?'run':'done');
+const tabOf=r=>r.status==='diajukan'?(isPic()?'act':'run'):'done';
 function afterData(){
   renderBell();renderReqAnn();updReqNav();
   if(curPage==='req')renderReq();
@@ -2689,8 +2688,8 @@ function setupReq(me){
   }
   $('rqNew').hidden=me.peran==='pic';
   $('rqHint').textContent=me.peran==='pic'
-    ?'Putuskan tiap barang (setuju / tolak), lalu serahkan di gudang. Peminjam melakukan Checking saat menerima.'
-    :'Ajukan alat atau material yang dibutuhkan. Setelah disetujui, ambil di gudang, lakukan Checking, lalu tekan Terima.';
+    ?'Setujui atau tolak tiap barang. Yang disetujui langsung diserahkan dan formulir peminjaman otomatis dicetak.'
+    :'Ajukan alat atau material yang dibutuhkan. PIC akan menyetujui atau menolak, dan kabarnya muncul di lonceng.';
   if(!$('reqAnn')){
     const dash=$('pg-dash');
     if(dash){const a=document.createElement('section');a.id='reqAnn';a.className='card full ann';a.hidden=true;dash.prepend(a)}
@@ -2708,25 +2707,19 @@ function bellDialog(){
 }
 function renderReqAnn(){
   const el=$('reqAnn');if(!el)return;
-  let rows=[];
-  if(isPic()){
-    const p=reqs.filter(r=>r.status==='diajukan'),s=reqs.filter(r=>r.status==='disetujui');
-    if(p.length)rows.push(`<b>${p.length} permintaan menunggu keputusan</b>`+p.slice(0,3).map(r=>`<small>${esc(r.nama)} · ${esc(r.proyek)} · ${r.items.length} barang · ${ago(r.dibuat)}</small>`).join(''));
-    if(s.length)rows.push(`<b>${s.length} permintaan disetujui, siap diserahkan</b>`+s.slice(0,3).map(r=>`<small>${esc(r.nama)} · ${esc(r.proyek)}</small>`).join(''));
-  }else{
-    const a=reqs.filter(r=>r.status==='diserahkan'),b=reqs.filter(r=>r.status==='disetujui'),c=reqs.filter(r=>r.status==='diajukan');
-    if(a.length)rows.push(`<b>${a.length} permintaan sudah diserahkan</b><small>Lakukan Checking, lalu tekan Terima.</small>`);
-    if(b.length)rows.push(`<b>${b.length} permintaan disetujui</b><small>Silakan ambil barang di gudang.</small>`);
-    if(c.length)rows.push(`<b>${c.length} permintaan menunggu keputusan PIC</b>`);
+  const p=reqs.filter(r=>r.status==='diajukan'),rows=[];
+  if(p.length){
+    if(isPic())rows.push(`<b>${p.length} permintaan menunggu keputusan</b>`+p.slice(0,3).map(r=>`<small>${esc(r.nama)} · ${esc(r.proyek)} · ${r.items.length} barang · ${ago(r.dibuat)}</small>`).join(''));
+    else rows.push(`<b>${p.length} permintaan menunggu keputusan PIC</b><small>Kabar persetujuan akan muncul di lonceng.</small>`);
   }
   el.hidden=!rows.length;
   el.innerHTML=rows.length?`<div class="annb">${rows.map(x=>`<div class="annr">${x}</div>`).join('')}</div><button type="button" class="btn" data-go="req">Buka permintaan</button>`:'';
 }
-function reqChipsDef(){return isPic()?[['act','Perlu tindakan'],['run','Menunggu penerimaan'],['done','Riwayat'],['all','Semua']]:[['act','Perlu tindakan'],['run','Diproses'],['done','Riwayat'],['all','Semua']]}
+function reqChipsDef(){return isPic()?[['act','Perlu diputuskan'],['done','Riwayat'],['all','Semua']]:[['run','Menunggu'],['done','Riwayat'],['all','Semua']]}
 function renderReq(){
   const box=$('rqList');if(!box)return;
   const cnt=t=>t==='all'?reqs.length:reqs.filter(r=>tabOf(r)===t).length;
-  if(!reqTab)reqTab=cnt('act')?'act':cnt('run')?'run':'all';
+  if(!reqTab||!reqChipsDef().some(c=>c[0]===reqTab))reqTab=cnt('act')?'act':cnt('run')?'run':'all';
   $('rqChips').innerHTML=reqChipsDef().map(([t,n])=>`<button type="button" class="uch${t===reqTab?' on':''}" data-t="${t}">${n} ${cnt(t)}</button>`).join('');
   const list=reqs.filter(r=>reqTab==='all'||tabOf(r)===reqTab);
   box.innerHTML=list.length?list.map(reqCard).join(''):'<p class="hint">Belum ada permintaan di sini.</p>';
@@ -2735,10 +2728,9 @@ function reqCard(r){
   const pic=isPic(),mine=r.email===(getMe()||{}).email;
   const meta=[r.proyek?'Proyek: '+esc(r.proyek):'',r.tglPakai?'Pakai: '+esc(fmtID(r.tglPakai)):'',r.rencana?'Kembali: '+esc(fmtID(r.rencana)):''].filter(Boolean).join(' · ');
   const btn=[];
-  if(pic&&r.status==='diajukan')btn.push(['decide','Putuskan','']);
-  if(pic&&r.status==='disetujui')btn.push(['deliver','Serahkan barang','']);
-  if(r.status==='diserahkan'&&(mine||pic))btn.push(['accept',mine?'Checking & Terima':'Terima atas nama peminjam','']);
-  if((r.status==='diajukan'||r.status==='disetujui')&&(mine||pic))btn.push(['cancel','Batalkan','dg']);
+  if(pic&&r.status==='diajukan')btn.push(['decide','Proses permintaan','']);
+  if(r.status==='diajukan'&&(mine||pic))btn.push(['cancel',mine?'Batalkan':'Batalkan permintaan','dg sec']);
+  if(pic&&r.dok)btn.push(['print','Cetak form pinjam','sec']);
   return `<div class="rq" data-id="${esc(r.id)}"><div class="rqh"><b>${esc(r.id)}</b>${stb(ST_REQ,r.status)}<small>${pic?esc(r.nama)+(r.divisi?' · '+esc(r.divisi):'')+' · ':''}${esc(fmtTs(r.dibuat))}</small></div>
     <div class="rqm">${meta}${r.cat?'<br>Catatan: '+esc(r.cat):''}${r.dok?'<br>Dokumen: <b>'+esc(r.dok)+'</b>':''}</div>
     <ul class="rqi">${r.items.map(x=>`<li><span><b>${esc(x.nama)}</b> <code>${esc(x.kode)}</code>${x.cons?' · '+x.jumlah+' '+esc(x.satuan||''):''}</span>${stb(ST_ITEM,x.st)}${x.alasan?`<small class="rqa2">${esc(x.alasan)}</small>`:''}${x.cek&&x.cek.cat?`<small class="rqa2">Checking: ${esc(x.cek.kondisi)} — ${esc(x.cek.cat)}</small>`:''}</li>`).join('')}</ul>
@@ -2750,11 +2742,7 @@ async function reqClick(e){
   const a=b.dataset.a;
   try{
     if(a==='decide')return decideDialog(r);
-    if(a==='accept')return checkDialog(r);
-    if(a==='deliver'){
-      if(!confirm('Serahkan semua barang yang disetujui di '+r.id+'? Stok material langsung berkurang.'))return;
-      b.disabled=true;await api({action:'reqDeliver',id:r.id});toast('Barang diserahkan');await refresh();
-    }
+    if(a==='print')return printLoanMulti(r.dok);
     if(a==='cancel'){
       const al=prompt('Batalkan '+r.id+'? Tulis alasan (boleh kosong):','');if(al===null)return;
       b.disabled=true;await api({action:'reqCancel',id:r.id,alasan:al});toast('Permintaan dibatalkan');await refresh();
@@ -2811,39 +2799,25 @@ function reqForm(){
 }
 function decideDialog(r){
   const todo=r.items.filter(x=>x.st==='menunggu');
-  const d=modal(`<h2 style="margin:0 0 4px;font-size:18px">Putuskan ${esc(r.id)}</h2><p class="hint" style="margin:0 0 12px;color:var(--mu);font-size:13px">${esc(r.nama)} · ${esc(r.proyek)}</p>
+  const d=modal(`<h2 style="margin:0 0 4px;font-size:18px">Proses ${esc(r.id)}</h2><p class="hint" style="margin:0 0 4px;color:var(--mu);font-size:13px">${esc(r.nama)} · ${esc(r.proyek)}${r.rencana?' · kembali '+esc(fmtID(r.rencana)):''}</p>
+    <p class="hint" style="margin:0 0 12px;color:var(--mu);font-size:12.5px">Yang disetujui langsung diserahkan: alat tercatat dipinjam, stok material berkurang, dan formulir peminjaman dicetak.</p>
     <div class="dcl">${todo.map((x,i)=>`<div class="dc" data-k="${esc(x.kode)}"><div class="dct"><b>${esc(x.nama)}</b><small>${esc(x.kode)}${x.cons?' · '+x.jumlah+' '+esc(x.satuan||''):''}</small></div>
-      <div class="dcs"><label><input type="radio" name="d${i}" value="1" checked> Setuju</label><label><input type="radio" name="d${i}" value="0"> Tolak</label></div>
+      <div class="dcs"><label><input type="radio" name="d${i}" value="1" checked> Setujui</label><label><input type="radio" name="d${i}" value="0"> Tolak</label></div>
       <input class="fi dcr" placeholder="Alasan penolakan" hidden></div>`).join('')}</div>
     <p id="dcErr" style="color:var(--er);font-size:13px;min-height:18px;margin:8px 0"></p>
-    <div class="pfact"><button type="button" class="btn" id="dcGo">Simpan keputusan</button><button type="button" class="btn sec" id="dcX">Batal</button></div>`,520);
-  d.addEventListener('change',e=>{const row=e.target.closest('.dc');if(row&&e.target.type==='radio')row.querySelector('.dcr').hidden=e.target.value==='1'});
+    <div class="pfact"><button type="button" class="btn" id="dcGo">Simpan &amp; serahkan</button><button type="button" class="btn sec" id="dcX">Batal</button></div>`,520);
+  d.addEventListener('change',e=>{const row=e.target.closest('.dc');if(row&&e.target.type==='radio'){const t=row.querySelector('.dcr');t.hidden=e.target.value==='1';if(!t.hidden)t.focus()}});
   d.querySelector('#dcX').onclick=()=>d.remove();
   d.querySelector('#dcGo').onclick=async()=>{
     const decisions=[...d.querySelectorAll('.dc')].map(row=>({kode:row.dataset.k,ok:row.querySelector('input[type=radio]:checked').value==='1',alasan:row.querySelector('.dcr').value.trim()}));
-    const bad=decisions.find(x=>!x.ok&&x.alasan.length<2);
-    if(bad)return void(d.querySelector('#dcErr').textContent='Isi alasan untuk barang yang ditolak');
-    const b=d.querySelector('#dcGo');b.disabled=true;
-    try{await api({action:'reqDecide',id:r.id,decisions});d.remove();toast('Keputusan tersimpan');await refresh()}
-    catch(e){d.querySelector('#dcErr').textContent=e.message||'Gagal';b.disabled=false}
-  };
-}
-function checkDialog(r){
-  const todo=r.items.filter(x=>x.st==='diserahkan'),KOND=['Baik','Perlu kalibrasi','Perlu perbaikan','Rusak'];
-  const d=modal(`<h2 style="margin:0 0 4px;font-size:18px">Checking ${esc(r.id)}</h2><p class="hint" style="margin:0 0 12px;color:var(--mu);font-size:13px">Periksa tiap alat. Kalau tidak sesuai, pilih Tolak dan tulis catatan.</p>
-    <div class="dcl">${todo.map((x,i)=>{const cur=(items.find(it=>it.kode===x.kode)||{}).kondisi||'Baik';return `<div class="dc" data-k="${esc(x.kode)}"><div class="dct"><b>${esc(x.nama)}</b><small>${esc(x.kode)}</small></div>
-      <div class="dcs"><label><input type="radio" name="c${i}" value="1" checked> Terima</label><label><input type="radio" name="c${i}" value="0"> Tolak</label></div>
-      <select class="fi ckk">${KOND.map(k=>`<option${k===cur?' selected':''}>${k}</option>`).join('')}</select>
-      <input class="fi ckc" placeholder="Catatan kondisi (wajib jika ditolak)"></div>`}).join('')}</div>
-    <p id="ckErr" style="color:var(--er);font-size:13px;min-height:18px;margin:8px 0"></p>
-    <div class="pfact"><button type="button" class="btn" id="ckGo">Konfirmasi</button><button type="button" class="btn sec" id="ckX">Batal</button></div>`,520);
-  d.querySelector('#ckX').onclick=()=>d.remove();
-  d.querySelector('#ckGo').onclick=async()=>{
-    const checks=[...d.querySelectorAll('.dc')].map(row=>({kode:row.dataset.k,terima:row.querySelector('input[type=radio]:checked').value==='1',kondisi:row.querySelector('.ckk').value,cat:row.querySelector('.ckc').value.trim()}));
-    if(checks.find(c=>!c.terima&&c.cat.length<2))return void(d.querySelector('#ckErr').textContent='Isi catatan untuk alat yang ditolak');
-    const b=d.querySelector('#ckGo');b.disabled=true;
-    try{const o=await api({action:'reqAccept',id:r.id,checks});d.remove();toast(o.req&&o.req.dok?'Diterima · '+o.req.dok:'Selesai');await refresh()}
-    catch(e){d.querySelector('#ckErr').textContent=e.message||'Gagal';b.disabled=false}
+    if(decisions.find(x=>!x.ok&&x.alasan.length<2))return void(d.querySelector('#dcErr').textContent='Isi alasan untuk barang yang ditolak');
+    const b=d.querySelector('#dcGo');b.disabled=true;b.textContent='Menyimpan…';
+    try{
+      const o=await api({action:'reqProcess',id:r.id,decisions});
+      d.remove();await refresh();
+      if(o.dok){toast('Diserahkan · '+o.dok);setTimeout(()=>printLoanMulti(o.dok),300)}
+      else toast(decisions.some(x=>x.ok)?'Diserahkan':'Permintaan ditolak');
+    }catch(e){d.querySelector('#dcErr').textContent=e.message||'Gagal';b.disabled=false;b.textContent='Simpan & serahkan'}
   };
 }
 
