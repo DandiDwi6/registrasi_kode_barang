@@ -111,8 +111,31 @@ function addUserBox(){ // nama pengguna + tombol Keluar di sidebar
   const me=getMe(),foot=document.querySelector('.sbfoot');if(!foot||!me)return;
   let b=document.getElementById('userBox');
   if(!b){b=document.createElement('div');b.id='userBox';b.style.cssText='padding:8px 12px;font-size:12px;color:var(--mu);line-height:1.4';foot.prepend(b)}
-  b.innerHTML=`<b style="color:var(--tx)">${esc(me.nama||me.email)}</b><br>${esc(me.peran==='pic'?'PIC':'Karyawan')} · <a href="#" id="outBtn" style="color:var(--ac)">Keluar</a>`;
+  document.body.dataset.role=me.peran||'karyawan';
+  b.innerHTML=`<b style="color:var(--tx)">${esc(me.nama||me.email)}</b><br>${esc(me.peran==='pic'?'PIC':'Karyawan')} · <a href="#" id="pwBtn" style="color:var(--ac)">Ganti password</a> · <a href="#" id="outBtn" style="color:var(--ac)">Keluar</a>`;
   b.querySelector('#outBtn').onclick=e=>{e.preventDefault();clearSess();location.reload()};
+  b.querySelector('#pwBtn').onclick=e=>{e.preventDefault();pwDialog()};
+}
+function pwDialog(){ // ganti password sendiri
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,20,40,.62);font-family:var(--sans)';
+  const fld='width:100%;padding:10px 12px;margin:4px 0 10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit;box-sizing:border-box';
+  d.innerHTML=`<div style="width:100%;max-width:360px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px;padding:22px;box-shadow:var(--sh)">
+    <h2 style="margin:0 0 12px;font-size:18px">Ganti password</h2>
+    <label style="font-size:12px;color:var(--mu)">Password lama</label><input id="pwOld" type="password" style="${fld}" autocomplete="current-password">
+    <label style="font-size:12px;color:var(--mu)">Password baru (min. 6 karakter)</label><input id="pwNew" type="password" style="${fld}" autocomplete="new-password">
+    <p id="pwErr" style="color:var(--er);font-size:13px;min-height:18px;margin:0 0 8px"></p>
+    <div style="display:flex;gap:8px"><button type="button" id="pwOk" style="flex:1;padding:10px;border-radius:10px;border:0;background:var(--ac);color:var(--onac);font:inherit;font-weight:600;cursor:pointer">Simpan</button>
+    <button type="button" id="pwCancel" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer">Batal</button></div></div>`;
+  document.body.appendChild(d);
+  const q=id=>d.querySelector('#'+id);
+  q('pwCancel').onclick=()=>d.remove();
+  q('pwOk').onclick=async()=>{
+    q('pwErr').textContent='';q('pwOk').disabled=true;
+    try{const r=await api({action:'ubahPw',lama:q('pwOld').value,baru:q('pwNew').value});setSess(r.token,getMe());d.remove();toast('Password diganti')}
+    catch(e){q('pwErr').textContent=e.message||'Gagal';q('pwOk').disabled=false}
+  };
+  setTimeout(()=>q('pwOld').focus(),50);
 }
 const catName=k=>CATS[k]?.n||k;
 const P3K_KAT='P3K'; // kode klasifikasi P3K (klasifikasi apa pun yang namanya memuat "P3K" juga dikenali)
