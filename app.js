@@ -2650,7 +2650,7 @@ const tabOf=r=>r.status==='diajukan'?(isPic()?'act':'run'):'done';
 function afterData(){
   renderBell();renderReqAnn();updReqNav();
   if(curPage==='req')renderReq();
-  if(prevNew>=0&&notifs.baru>prevNew)toast('Ada notifikasi baru');
+  if(prevNew>=0&&notifs.baru>prevNew){toast('Ada notifikasi baru');ringBell()}
   prevNew=notifs.baru;
 }
 function updReqNav(){
@@ -2693,7 +2693,8 @@ function setupReq(me){
     :'Ajukan alat atau material yang dibutuhkan. PIC akan menyetujui atau menolak, dan kabarnya muncul di lonceng.';
   if(!$('reqAnn')){
     const dash=$('pg-dash');
-    if(dash){const a=document.createElement('section');a.id='reqAnn';a.className='card full ann';a.hidden=true;dash.prepend(a)}
+    if(dash){const a=document.createElement('section');a.id='reqAnn';a.className='card full ann';a.hidden=true;dash.prepend(a);
+      a.addEventListener('click',e=>{const r=e.target.closest('[data-nid]');if(r)api({action:'notifRead',ids:[r.dataset.nid]}).then(()=>refresh()).catch(()=>{})})}
   }
   setupBnav();
   renderBell();renderReqAnn();updReqNav();
@@ -2722,16 +2723,37 @@ function bellDialog(){
   d.querySelector('#ntAll').onclick=async()=>{try{await api({action:'notifRead',all:true});await refresh();d.remove()}catch(e){toast(e.message,1)}};
   d.querySelectorAll('.nt').forEach(b=>b.onclick=async()=>{const id=b.dataset.id;d.remove();go('req');try{await api({action:'notifRead',ids:[id]});refresh().catch(()=>{})}catch(e){}});
 }
+function hideAnn(el){el.hidden=true;el.dataset.sig='';el.dataset.html='';el.innerHTML=''}
 function renderReqAnn(){
   const el=$('reqAnn');if(!el)return;
-  const p=reqs.filter(r=>r.status==='diajukan'),rows=[];
-  if(p.length){
-    if(isPic())rows.push(`<b>${p.length} permintaan menunggu keputusan</b>`+p.slice(0,3).map(r=>`<small>${esc(r.nama)} · ${esc(r.proyek)} · ${r.items.length} barang · ${ago(r.dibuat)}</small>`).join(''));
-    else rows.push(`<b>${p.length} permintaan menunggu keputusan PIC</b><small>Kabar persetujuan akan muncul di lonceng.</small>`);
+  const pic=isPic(),pend=reqs.filter(r=>r.status==='diajukan');
+  const ARR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const CK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const CLK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+  let title='',rows='',btn='Buka permintaan',ids='';
+  if(pic){
+    if(!pend.length)return hideAnn(el);
+    title=pend.length+' permintaan menunggu keputusan';btn='Proses sekarang';
+    ids=pend.map(r=>r.id).join(',');
+    rows=pend.slice(0,3).map(r=>`<div class="annit" data-go="req"><span class="avt sm">${esc(initials(r.nama))}</span><span class="annt"><b>${esc(r.nama)}</b><small>${esc(r.proyek)} · ${r.items.length} barang</small></span><span class="annago">${ago(r.dibuat)}</span></div>`).join('')
+      +(pend.length>3?`<div class="annmore">+${pend.length-3} permintaan lainnya</div>`:'');
+  }else{
+    const nw=(notifs.list||[]).filter(n=>!n.dibaca).slice(0,3);
+    if(!nw.length&&!pend.length)return hideAnn(el);
+    title=nw.length?'Kabar terbaru untuk Anda':pend.length+' permintaan menunggu keputusan PIC';btn='Lihat permintaan';
+    ids=nw.map(n=>n.id).join(',')+'|'+pend.length;
+    rows=nw.map(n=>`<div class="annit new" data-go="req" data-nid="${esc(n.id)}"><span class="annck">${CK}</span><span class="annt"><b>${esc(n.teks)}</b></span><span class="annago">${ago(n.waktu)}</span></div>`).join('')
+      +(nw.length&&pend.length?`<div class="annit wait" data-go="req"><span class="annck wt">${CLK}</span><span class="annt"><b>${pend.length} permintaan masih menunggu keputusan PIC</b></span></div>`:'');
   }
-  el.hidden=!rows.length;
-  el.innerHTML=rows.length?`<div class="annb">${rows.map(x=>`<div class="annr">${x}</div>`).join('')}</div><button type="button" class="btn" data-go="req">Buka permintaan</button>`:'';
+  const html=`<div class="annico${pic?' urgent':''}">${ICO_REQ}</div><div class="annbody"><div class="annttl">${esc(title)}</div>${rows?`<div class="annlist">${rows}</div>`:''}</div><button type="button" class="btn annbtn" data-go="req">${btn}${ARR}</button>`;
+  const sig=title+'|'+ids;
+  if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html}
+  el.hidden=false;
+  if(el.dataset.sig!==sig){ // animasi hanya saat isinya benar-benar berubah, bukan tiap data dimuat ulang
+    el.dataset.sig=sig;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
+  }
 }
+function ringBell(){const b=$('bellBtn');if(!b)return;b.classList.remove('ring');void b.offsetWidth;b.classList.add('ring');setTimeout(()=>b.classList.remove('ring'),1100)}
 function reqChipsDef(){return isPic()?[['act','Perlu diputuskan'],['done','Riwayat'],['all','Semua']]:[['run','Menunggu'],['done','Riwayat'],['all','Semua']]}
 function renderReq(){
   const box=$('rqList');if(!box)return;

@@ -1249,3 +1249,40 @@ input[type=radio]{width:auto;min-height:0;padding:0;border:0;background:none;box
   .ctabs{flex-wrap:wrap;overflow:visible;gap:8px}
   .ctab{padding:8px 13px}
 }
+
+/* ===== pengumuman dashboard (permintaan pinjam): lebih halus ===== */
+.ann{display:flex;align-items:center;flex-wrap:nowrap;gap:16px;padding:16px 18px;border:1px solid var(--bd);border-left:1px solid var(--bd);border-radius:18px;background:linear-gradient(135deg,var(--ac2),var(--card) 72%);box-shadow:0 10px 30px -18px var(--ac)}
+.ann.pop{animation:annin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes annin{from{opacity:0;transform:translateY(-10px) scale(.985)}to{opacity:1;transform:none}}
+.annico{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--ac);color:var(--onac)}
+.annico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.annico.urgent::after{content:"";position:absolute;inset:-4px;border-radius:17px;border:2px solid var(--ac);opacity:0;animation:annpulse 2.4s ease-out infinite}
+@keyframes annpulse{0%{opacity:.55;transform:scale(.94)}70%,100%{opacity:0;transform:scale(1.18)}}
+.annbody{flex:1;min-width:0}
+.annttl{font-weight:700;font-size:15.5px;margin-bottom:6px}
+.annlist{display:grid;gap:4px}
+.annit{display:flex;align-items:center;gap:10px;padding:7px 10px;margin:0 -10px;border-radius:12px;cursor:pointer;transition:background .18s,transform .18s}
+.annit:hover{background:color-mix(in srgb,var(--ac) 9%,transparent);transform:translateX(2px)}
+.annit .avt.sm{width:30px;height:30px;font-size:11.5px}
+.annt{flex:1;min-width:0;display:flex;flex-direction:column}
+.annt b{font-size:13.5px;font-weight:600;line-height:1.35}
+.annt small{color:var(--mu);font-size:12px}
+.annago{flex:none;color:var(--mu);font-size:11.5px}
+.annck{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--okb);color:var(--ok)}
+.annck.wt{background:var(--wrb);color:var(--wr)}
+.annck svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.annit.new .annt b{font-weight:600}
+.annmore{padding:2px 0 0;color:var(--mu);font-size:12px}
+.annbtn{flex:none;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.annbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s}
+.annbtn:hover svg{transform:translateX(3px)}
+@media(max-width:700px){
+  .ann{flex-wrap:wrap;gap:12px;padding:14px}
+  .annico{width:40px;height:40px;border-radius:12px}
+  .annbody{flex-basis:calc(100% - 60px)}
+  .annbtn{width:100%;justify-content:center;min-height:48px}
+  .annit{margin:0 -6px;padding:9px 6px}
+}
+.bell.ring{animation:bellring .9s ease-in-out}
+@keyframes bellring{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){.ann.pop,.annico.urgent::after,.bell.ring{animation:none}.annit,.annbtn svg{transition:none}}
