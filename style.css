@@ -1243,3 +1243,9 @@ input[type=radio]{width:auto;min-height:0;padding:0;border:0;background:none;box
   #dlgScan .acts{flex-wrap:wrap}
   #dlgScan .acts .btn{flex:1 1 calc(33% - 6px)}
 }
+
+/* tab klasifikasi di HP: tampil semua (turun ke baris berikutnya), tidak perlu digeser */
+@media(max-width:900px){
+  .ctabs{flex-wrap:wrap;overflow:visible;gap:8px}
+  .ctab{padding:8px 13px}
+}
