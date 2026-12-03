@@ -179,7 +179,7 @@ function drawUsers(){
   box.innerHTML=list.length?list.map(u=>{
     const self=u.email===me.email;
     return `<div class="urow${u.aktif?'':' off'}" data-e="${esc(u.email)}"><span class="avt">${esc(initials(u.nama||u.email))}</span>
-      <div class="uin"><b>${esc(u.nama||u.email)}</b>${self?' <span class="rolebadge you">Anda</span>':''}<small>${esc(u.email)}${u.divisi?' · '+esc(u.divisi):''}</small><small>Login terakhir: ${esc(fmtTs(u.login))}${u.punyaPw?'':' · password direset'}</small></div>
+      <div class="uin"><span class="unm"><b>${esc(u.nama||u.email)}</b>${self?'<span class="rolebadge you">Anda</span>':''}</span><small>${esc(u.email)}${u.divisi?' · '+esc(u.divisi):''}</small><small>Login terakhir: ${esc(fmtTs(u.login))}${u.punyaPw?'':' · password direset'}</small></div>
       <select class="urole" ${self?'disabled':''} aria-label="Peran"><option value="karyawan"${u.peran!=='pic'?' selected':''}>Karyawan</option><option value="pic"${u.peran==='pic'?' selected':''}>PIC</option></select>
       <label class="usw"><input type="checkbox" class="uakt" ${u.aktif?'checked':''} ${self?'disabled':''}> Aktif</label></div>`;
   }).join(''):'<p class="hint">Tidak ada pengguna yang cocok.</p>';
@@ -2656,6 +2656,7 @@ function afterData(){
 function updReqNav(){
   const n=reqs.filter(r=>tabOf(r)==='act').length;
   document.querySelectorAll('.reqnb').forEach(b=>{b.hidden=!n;b.textContent=n});
+  document.querySelectorAll('.reqnd').forEach(b=>{b.hidden=!n});
 }
 const BELL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20a2 2 0 0 0 4 0"/></svg>';
 const ICO_REQ='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2M8 12h8M8 16h5"/></svg>';
@@ -2663,7 +2664,7 @@ function setupReq(me){
   const tact=document.querySelector('.tact');
   if(tact&&!$('bellBtn')){
     const b=document.createElement('button');b.type='button';b.className='bell';b.id='bellBtn';b.setAttribute('aria-label','Notifikasi');
-    b.innerHTML=BELL+'<span class="bdg" id="bellN" hidden>0</span>';b.onclick=bellDialog;tact.prepend(b);
+    b.innerHTML=BELL+'<span class="bellnum" id="bellN" hidden>0</span>';b.onclick=bellDialog;tact.prepend(b);
   }
   const nav=$('sbNav'),sheet=$('moreSheet');
   if(nav&&!$('navReq')){
@@ -2694,7 +2695,23 @@ function setupReq(me){
     const dash=$('pg-dash');
     if(dash){const a=document.createElement('section');a.id='reqAnn';a.className='card full ann';a.hidden=true;dash.prepend(a)}
   }
+  setupBnav();
   renderBell();renderReqAnn();updReqNav();
+}
+function setupBnav(){
+  const bn=$('bnav');if(!bn||$('bnReq'))return;
+  const kal=bn.querySelector('[data-go="kal"]');
+  if(kal){
+    const b=document.createElement('button');b.type='button';b.id='bnReq';b.dataset.go='req';
+    b.innerHTML=ICO_REQ+'<span>Permintaan</span><i class="nd reqnd" hidden></i>';
+    kal.replaceWith(b);
+  }
+  const sheet=$('moreSheet');
+  if(sheet&&!$('moreKal')){
+    const k=document.createElement('button');k.type='button';k.className='nv';k.id='moreKal';k.dataset.go='kal';
+    k.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span class="t">Kalibrasi</span>';
+    const first=sheet.querySelector('.nv');first?first.before(k):sheet.appendChild(k);
+  }
 }
 function renderBell(){const n=$('bellN');if(!n)return;const c=notifs.baru||0;n.hidden=!c;n.textContent=c>99?'99+':c}
 function bellDialog(){
@@ -2761,7 +2778,7 @@ function reqForm(){
     <label class="fl">Catatan</label><input id="rqCat" class="fi" autocomplete="off" placeholder="(opsional)">
     <label class="fl">Pilih barang * <span id="rqSum" style="color:var(--mu);font-weight:400"></span></label>
     <input id="rqQ" class="fi" autocomplete="off" placeholder="Cari kode / nama / merk / lokasi">
-    <div id="rqPick" class="pkl"></div>
+    <div id="rqPick" class="rpl"></div>
     <p id="rqErr" style="color:var(--er);font-size:13px;min-height:18px;margin:8px 0"></p>
     <div class="pfact"><button type="button" class="btn" id="rqGo">Kirim permintaan</button><button type="button" class="btn sec" id="rqX">Batal</button></div>`,560);
   const pick=d.querySelector('#rqPick');
@@ -2771,15 +2788,15 @@ function reqForm(){
     const L=avail.filter(it=>!q||[it.kode,it.nama,it.merk,it.tipe,it.lokasi].join(' ').toLowerCase().includes(q)).slice(0,200);
     pick.innerHTML=L.length?L.map(it=>{
       const k=it.kode,on=sel[k]!==undefined,c=isCons(it);
-      return `<label class="pk${on?' on':''}" data-k="${esc(k)}"><input type="checkbox" class="pkc"${on?' checked':''}><span class="pkt"><b>${esc(it.nama)}</b><small>${esc(k)}${it.lokasi?' · '+esc(it.lokasi):''}${it.merk||it.tipe?' · '+esc([it.merk,it.tipe].filter(Boolean).join(' / ')):''}</small></span>${c?`<span class="pkq"><input type="number" class="pkn" min="1" max="${av(it)}" value="${on?sel[k]:1}"> / ${av(it)} ${esc(it.satuan||'')}</span>`:''}</label>`;
+      return `<label class="rpk${on?' on':''}" data-k="${esc(k)}"><input type="checkbox" class="rpc"${on?' checked':''}><span class="rqt"><b>${esc(it.nama)}</b><small>${esc(k)}${it.lokasi?' · '+esc(it.lokasi):''}${it.merk||it.tipe?' · '+esc([it.merk,it.tipe].filter(Boolean).join(' / ')):''}</small></span>${c?`<span class="rpq"><input type="number" class="rpn" min="1" max="${av(it)}" value="${on?sel[k]:1}"> / ${av(it)} ${esc(it.satuan||'')}</span>`:''}</label>`;
     }).join(''):'<p class="hint" style="padding:10px">Tidak ada barang yang tersedia untuk diminta.</p>';
   };
   pick.addEventListener('change',e=>{
-    const lb=e.target.closest('.pk');if(!lb)return;const k=lb.dataset.k,it=items.find(x=>x.kode===k);
-    if(e.target.classList.contains('pkc')){
-      if(e.target.checked){const n=lb.querySelector('.pkn');sel[k]=n?Math.max(1,Math.min(av(it),parseInt(n.value,10)||1)):1}else delete sel[k];
+    const lb=e.target.closest('.rpk');if(!lb)return;const k=lb.dataset.k,it=items.find(x=>x.kode===k);
+    if(e.target.classList.contains('rpc')){
+      if(e.target.checked){const n=lb.querySelector('.rpn');sel[k]=n?Math.max(1,Math.min(av(it),parseInt(n.value,10)||1)):1}else delete sel[k];
       lb.classList.toggle('on',e.target.checked);
-    }else if(e.target.classList.contains('pkn')&&sel[k]!==undefined){sel[k]=Math.max(1,Math.min(av(it),parseInt(e.target.value,10)||1));e.target.value=sel[k]}
+    }else if(e.target.classList.contains('rpn')&&sel[k]!==undefined){sel[k]=Math.max(1,Math.min(av(it),parseInt(e.target.value,10)||1));e.target.value=sel[k]}
     sum();
   });
   d.querySelector('#rqQ').oninput=draw;draw();

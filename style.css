@@ -1140,20 +1140,30 @@ body.sbcol .pfcard .pft{display:none}
 .uch{padding:4px 11px;border-radius:999px;background:var(--ac2);color:var(--ac);font-size:12px;font-weight:600}
 .uq{width:100%;padding:10px 12px;margin-bottom:10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit}
 .ulist{display:grid;gap:8px}
-.urow{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
+.urow{display:grid;grid-template-columns:auto minmax(0,1fr) 150px auto;align-items:center;gap:6px 14px;padding:12px 14px;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
 .urow.off{opacity:.55}
-.urow .uin{flex:1;min-width:0;display:flex;flex-direction:column}
+.urow .uin{min-width:0;display:flex;flex-direction:column;gap:1px}
+.urow .uin b{font-size:14.5px}
 .urow .uin small{color:var(--mu);font-size:12px;overflow-wrap:anywhere}
-.urow .urole{padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit}
-.urow .usw{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
-@media(max-width:640px){.urow{flex-wrap:wrap}.urow .uin{flex-basis:calc(100% - 60px)}}
+.urow .urole{width:100%;min-height:38px;padding:6px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit}
+.urow .usw{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;cursor:pointer}
+.urow .usw input{width:auto;min-height:0}
+@media(max-width:700px){
+  .urow{grid-template-columns:auto minmax(0,1fr)}
+  .urow .urole{grid-column:1/-1}
+  .urow .usw{grid-column:1/-1}
+}
+/* input bawaan aplikasi berukuran penuh; radio & angka di dialog perlu ukuran sendiri */
+input[type=radio]{width:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--ac)}
+.rpn{width:64px;min-height:34px;padding:4px 8px}
+.rpk .rpc{flex:none}
+.dcs label{cursor:pointer}
 
 /* ===== lonceng, permintaan pinjam, pengumuman ===== */
 .pfbox{max-height:92vh;overflow:auto}
 .bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;margin-right:8px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);cursor:pointer}
 .bell svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.bdg{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--er);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
-.tact{display:flex;align-items:center}
+.bellnum{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--er);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .nt{display:flex;flex-direction:column;gap:2px;width:100%;margin-bottom:6px;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);font:inherit;text-align:left;cursor:pointer}
 .nt.new{background:var(--ac2);border-color:var(--ac)}
 .nt small{color:var(--mu);font-size:11.5px}
@@ -1180,13 +1190,56 @@ body.sbcol .pfcard .pft{display:none}
 .fl{display:block;margin:10px 0 4px;font-size:12px;color:var(--mu)}
 .fi{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--fld);color:var(--tx);font:inherit;box-sizing:border-box}
 .fg2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pkl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid var(--bd);border-radius:12px}
-.pk{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--bd);cursor:pointer}
-.pk:first-child{border-top:0}.pk.on{background:var(--ac2)}
-.pkt{flex:1;min-width:0;display:flex;flex-direction:column}.pkt small{color:var(--mu);font-size:11.5px;overflow-wrap:anywhere}
-.pkq{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);white-space:nowrap}
-.pkn{width:64px;padding:6px;border:1px solid var(--bd);border-radius:8px;background:var(--fld);color:var(--tx);font:inherit}
+.rpl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid var(--bd);border-radius:12px}
+.rpk{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--bd);cursor:pointer}
+.rpk:first-child{border-top:0}.rpk.on{background:var(--ac2)}
+.rqt{flex:1;min-width:0;display:flex;flex-direction:column}.rqt small{color:var(--mu);font-size:11.5px;overflow-wrap:anywhere}
+.rpq{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);white-space:nowrap}
+.rpn{width:64px;padding:6px;border:1px solid var(--bd);border-radius:8px;background:var(--fld);color:var(--tx);font:inherit}
 .dcl{display:grid;gap:10px}
 .dc{display:grid;gap:8px;padding:12px;border:1px solid var(--bd);border-radius:12px}
 .dct{display:flex;flex-direction:column}.dct small{color:var(--mu);font-size:12px}
 .dcs{display:flex;gap:16px}.dcs label{display:flex;align-items:center;gap:6px}
+
+.urow .unm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.urow .unm .rolebadge,.rolebadge{align-self:flex-start;width:fit-content}
+
+/* ===== tampilan HP: tombol besar, dialog sebagai lembar dari bawah ===== */
+@media(max-width:900px){
+  .bnav button span{font-size:10.5px}
+  .pfov{align-items:flex-end;padding:0}
+  .pfbox{max-width:100%!important;max-height:92vh;border-radius:22px 22px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px));animation:pfup .22s ease-out}
+  @keyframes pfup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .pfact{position:sticky;bottom:-1px;padding:10px 0 2px;background:var(--card);flex-wrap:wrap}
+  .pfact .btn,.pfbox .btn{min-height:50px;font-size:15px}
+  .pfact .btn{flex:1 1 calc(50% - 4px)}
+  .fi{min-height:48px;font-size:16px}
+  .fg2{grid-template-columns:1fr}
+  .rqtop .btn{width:100%;min-height:50px;font-size:15px}
+  .uch{padding:9px 15px;font-size:13px}
+  .rq{padding:14px 14px 12px}
+  .rqi li{padding:10px 0}
+  .rqa{flex-direction:column}
+  .rqa .btn{width:100%;min-height:50px;font-size:15px;justify-content:center}
+  button.btn.dg.sec{background:var(--erb);color:var(--er);padding:10px 18px}
+  .rpl{max-height:46vh}
+  .rpk{min-height:60px;padding:12px 14px}
+  .rpk input[type=checkbox]{width:24px;height:24px}
+  .rpn{width:76px;min-height:44px;font-size:16px}
+  .dc{padding:14px}
+  .dcs{gap:10px}
+  .dcs label{flex:1;justify-content:center;padding:12px;border:1.5px solid var(--bd);border-radius:12px;font-weight:600}
+  .dcs label:has(input:checked){border-color:var(--ac);background:var(--ac2);color:var(--ac)}
+  .dcs input[type=radio]{width:20px;height:20px}
+  .nt{padding:14px}
+  .urow .urole{min-height:46px;font-size:16px}
+  /* stok opname & scan */
+  .opit{padding:14px 12px}
+  .opit .ib{min-height:46px;padding:10px 14px;font-size:14px}
+  .oplist{max-height:52vh}
+  #dlgOpname .btn,#dlgScan .btn{min-height:50px;font-size:15px}
+  #opScan{width:100%}
+  #opKode,#scManual{min-height:50px;font-size:16px}
+  #dlgScan .acts{flex-wrap:wrap}
+  #dlgScan .acts .btn{flex:1 1 calc(33% - 6px)}
+}
